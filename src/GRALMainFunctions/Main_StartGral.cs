@@ -500,7 +500,29 @@ namespace Gral
                     catch { }
 
                     int first_sit = Convert.ToInt32(numericUpDown5.Value);
+                    if (continueCalculation)
+                    {
+                        FileInfo[] files_conc = di.GetFiles("*.con");
+                        if (files_conc.Length == 0) // compressed files?
+                        {
+                            files_conc = di.GetFiles("*.grz");
+                        }
+                        first_sit = 1;
+                        foreach (FileInfo file in files_conc)
+                        {
+                            if (file.Name.Contains(first_sit.ToString("00000")))
+                            {
+                                first_sit++;
+                            }
+                        }
+                    }
+                    
                     int final_sit = weathersit_count;
+                    if (final_sit <= first_sit)
+                    {
+                        MessageBox.Show(this, "The calculation has already been completed", "GRAL GUI", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        return;
+                    }
                     int offset = Convert.ToInt32(Math.Max(1, (final_sit - first_sit) / (double)numberOfInstances));
                     int instance_start = first_sit;
                     int instance_end = instance_start + offset;
