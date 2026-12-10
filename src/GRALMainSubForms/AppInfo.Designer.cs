@@ -68,7 +68,7 @@
             // 
             listBox1.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F);
             listBox1.FormattingEnabled = true;
-            listBox1.Items.AddRange(new object[] { "Dietmar Öttl", "Markus Kuntner", "Contributors:", "  * Raphael Reifeltshammer", "  * Young-il Park" });
+            listBox1.Items.AddRange(new object[] { "Dietmar Öttl", "Markus Kuntner", "Contributors:", "  * Raphael Reifeltshammer", "  * Young-il Park (Incheon National University)" });
             listBox1.Location = new System.Drawing.Point(30, 50);
             listBox1.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             listBox1.Name = "listBox1";
