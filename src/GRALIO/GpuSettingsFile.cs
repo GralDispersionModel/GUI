@@ -26,8 +26,8 @@ namespace GralIO
         /// <summary>
         /// The keys GRAL accepts; any other key stops the run
         /// </summary>
-        public static readonly string[] Keys = { "use_gpu", "reproducible_sums", "device", "device_name", "backend", "allow_integrated", "fallback_on_startup", "nvrtc_dir", "hiprtc_dir", "chunk", "block",
-                                                 "max_kernel_ms", "memory_budget_bytes", "memory_reserve_bytes", "pinned_budget_bytes", "cache_dir" };
+        public static readonly string[] Keys = { "use_gpu", "reproducible_sums", "device", "device_name", "backend", "allow_integrated", "fallback_on_startup", "flow_field_overlap", "nvrtc_dir", "hiprtc_dir", "chunk", "block",
+                                                 "max_kernel_ms", "resumable_kernel", "memory_budget_bytes", "memory_reserve_bytes", "pinned_budget_bytes", "cache_dir" };
 
         /// <summary>
         /// Path of the settings file GRAL reads for a project: INU_GPU_SETTINGS_FILE, or GPU.txt in the Computation folder, which is GRAL's working folder
@@ -205,11 +205,13 @@ namespace GralIO
                 "! backend = cuda            ! INU_GPU_BACKEND: cuda (NVIDIA) or hip (AMD)",
                 "! allow_integrated = 1      ! 1: an integrated GPU may be used when no discrete GPU is found",
                 "! fallback_on_startup = 1   ! INU_GPU_FALLBACK_ON_STARTUP: 1 = continue on the CPU if the GPU cannot start, 0 = stop",
+                "! flow_field_overlap = 0    ! 1 = in a transient run with terrain, prepare the flow field of the next weather situation while the GPU computes",
                 "! nvrtc_dir =               ! INU_GPU_NVRTC_DIR: folder of NVRTC, the NVIDIA runtime compiler",
                 "! hiprtc_dir =              ! INU_GPU_HIPRTC_DIR: folder of hiprtc, the AMD runtime compiler",
                 "! chunk =                   ! INU_GRAL_GPU_CHUNK",
                 "! block =                   ! INU_GRAL_GPU_BLOCK",
                 "! max_kernel_ms =           ! INU_GPU_MAX_KERNEL_MS",
+                "! resumable_kernel = 0      ! 1 = on a GPU with the display watchdog, particles stop and continue in the next kernel launch",
                 "! memory_budget_bytes =     ! INU_GPU_MEMORY_BUDGET_BYTES",
                 "! memory_reserve_bytes =    ! INU_GPU_MEMORY_RESERVE_BYTES",
                 "! pinned_budget_bytes =     ! INU_GPU_PINNED_BUDGET_BYTES",
