@@ -602,8 +602,9 @@ namespace GralItemForms
                     trackBar2.Enabled = false;
                 }
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                //MessageBox.Show(ex.Message);
                 textBox1.Text = "Line Source";
 
                 SourceGroupEmission.Clear();

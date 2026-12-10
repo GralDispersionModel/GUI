@@ -196,7 +196,7 @@ namespace GralIO
 
                 return true;
             }
-            catch (Exception)
+            catch (Exception e)
             {
                 return false;
             }
