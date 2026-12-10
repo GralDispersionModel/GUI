@@ -76,6 +76,7 @@ namespace GralMainForms
         private bool initialFallback;
         private bool initialSums;
         private bool integratedTicked; // the permission was ticked by the choice of an integrated GPU, not by the user
+        private bool resumableKernel;
 
         public GpuOptions()
         {
@@ -189,6 +190,8 @@ namespace GralMainForms
             button3.Enabled = File.Exists(GpuLogFile);
             textBox1.Text = DisplayPaths(StatusText(saved, readError));
             textBox1.Select(0, 0);
+
+            checkBox3.Checked = resumableKernel = saved.TryGetValue("resumable_kernel", out string resumable) && resumable == "1";
         }
 
         internal static string JsonText(JsonElement Parent, string Name)
@@ -375,6 +378,10 @@ namespace GralMainForms
             if (checkBox2.Enabled && checkBox2.Checked != initialSums)
             {
                 changes["reproducible_sums"] = checkBox2.Checked ? "1" : "0";
+            }
+            if (checkBox3.Checked != resumableKernel)
+            {
+                changes["resumable_kernel"] = checkBox3.Checked ? "1" : "0";
             }
             if (changes.Count == 0)
             {
