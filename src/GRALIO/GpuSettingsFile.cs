@@ -66,6 +66,7 @@ namespace GralIO
             {
                 if (ParseLine(line, out string key, out string value, out _))
                 {
+                    if (line[0] == (byte)'!') { value = "0"; } // set values as comments to 0
                     if (value.Length > 0)
                     {
                         values[key] = value;
@@ -130,6 +131,10 @@ namespace GralIO
                     byte[] line = lines[i];
                     if (!ParseLine(line, out string key, out string oldValue, out string comment) || !pending.TryGetValue(key, out string value))
                     {
+                        if (comment.Contains("resumable_kernel") && line[0] == 33) //remove "!" 
+                        {
+                            line = removeLeadingChars(line);
+                        }
                         result.Write(line, 0, line.Length);
                         continue;
                     }
@@ -287,6 +292,27 @@ namespace GralIO
             Key = text.Substring(0, equal).Trim().ToLowerInvariant();
             Value = text.Substring(equal + 1).Trim();
             return Key.Length > 0;
+        }
+        /// <summary>
+        /// Remove leading '!' and ' '
+        /// </summary>
+        private static byte[] removeLeadingChars(byte[] data)
+        {
+            if (data == null || data.Length == 0)
+                return Array.Empty<byte>();
+
+            int start = 0;
+
+            while (start < data.Length &&
+                  (data[start] == (byte)'!' || data[start] == (byte)' '))
+            {
+                start++;
+            }
+
+            byte[] result = new byte[data.Length - start];
+            Array.Copy(data, start, result, 0, result.Length);
+
+            return result;
         }
     }
 }
