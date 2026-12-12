@@ -21,7 +21,7 @@
     <Reference Include="System.DirectoryServices" />
     <Reference Include="System.Deployment" />
     <Reference Include="WindowsBase" />
-    <PackageReference Include="System.Text.Json" Version="10.0.15" />
+    <PackageReference Include="System.Text.Json" Version="10.0.16" />
     <Compile Include="../src/**/*.cs" Exclude="../src/obj/**;../src/bin/**;../src/GRAL3DFunctions/**;../src/GRALMainFunctions/GpuToolchainDownload.cs" />
     <EmbeddedResource Include="../src/**/*.resx" Exclude="../src/obj/**;../src/bin/**;../src/GRALMainFunctions/Main_LoadProject.resx">
       <Link>%(RecursiveDir)%(Filename)%(Extension)</Link>
