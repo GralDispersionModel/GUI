@@ -6,5 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/GRALMainFunctions/GralGpuRun.cs" Link="GralGpuRun.cs" />
+    <Compile Include="../../src/GRALIO/GpuSettingsFile.cs" Link="GpuSettingsFile.cs" />
   </ItemGroup>
 </Project>

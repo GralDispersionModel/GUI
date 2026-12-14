@@ -1,7 +1,13 @@
+using System.Text;
 using Gral;
+using GralIO;
 
 DirectoryInfo testDirectory = Directory.CreateTempSubdirectory("gral-gpu-run-");
-try { RunChecks(testDirectory.FullName); }
+try
+{
+    RunChecks(testDirectory.FullName);
+    RunSettingsChecks(testDirectory.FullName);
+}
 finally { testDirectory.Delete(true); }
 
 static void RunChecks(string computation)
@@ -74,6 +80,34 @@ static void RunChecks(string computation)
     Require(locked.Finished && locked.Completed == 1, "Final metrics are read after a transient lock is released");
 
     Console.WriteLine("PASS: GRAL GPU run state, log separation, streaming metrics, stop/retry, final file lock and diagnostics.");
+}
+
+static void RunSettingsChecks(string computation)
+{
+    string settings = Path.Combine(computation, "GPU.txt");
+    var utf8Bom = new UTF8Encoding(true);
+    const string existing = "# user note\r\n! resumable_kernel = 1  \nuse_gpu = 0";
+    File.WriteAllText(settings, existing, utf8Bom);
+    var enableGpu = new Dictionary<string, string> { ["use_gpu"] = "1" };
+    GpuSettingsFile.Update(settings, enableGpu);
+    byte[] expected = utf8Bom.GetPreamble().Concat(utf8Bom.GetBytes(existing.Replace("use_gpu = 0", "use_gpu = 1"))).ToArray();
+    Require(File.ReadAllBytes(settings).SequenceEqual(expected), "Changing use_gpu preserves the commented setting, BOM and line endings");
+
+    string newSettings = Path.Combine(computation, "new", "GPU.txt");
+    GpuSettingsFile.Update(newSettings, enableGpu);
+    var values = GpuSettingsFile.Read(newSettings);
+    Require(values.Count == 1 && values["use_gpu"] == "1", "Creating GPU.txt sets only use_gpu");
+
+    string explicitSettings = Path.Combine(computation, "explicit", "GPU.txt");
+    var enableResuming = new Dictionary<string, string> { ["resumable_kernel"] = "1" };
+    GpuSettingsFile.Update(explicitSettings, enableResuming);
+    GpuSettingsFile.Update(explicitSettings, enableResuming);
+    string[] lines = File.ReadAllLines(explicitSettings);
+    Require(lines.Count(line => line.StartsWith("resumable_kernel =", StringComparison.Ordinal)) == 1 &&
+            GpuSettingsFile.Read(explicitSettings)["resumable_kernel"] == "1", "Explicitly enabling resumable_kernel writes a single active value");
+    Require(lines.Any(line => line.StartsWith("! resumable_kernel = 0", StringComparison.Ordinal)), "The template example remains commented");
+
+    Console.WriteLine("PASS: GPU settings preserve comments and only activate requested keys.");
 }
 
 static void Require(bool condition, string description)
