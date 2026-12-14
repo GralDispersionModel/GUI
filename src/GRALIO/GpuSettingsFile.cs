@@ -66,7 +66,6 @@ namespace GralIO
             {
                 if (ParseLine(line, out string key, out string value, out _))
                 {
-                    if (line[0] == (byte)'!') { value = "0"; } // set values as comments to 0
                     if (value.Length > 0)
                     {
                         values[key] = value;
@@ -131,10 +130,6 @@ namespace GralIO
                     byte[] line = lines[i];
                     if (!ParseLine(line, out string key, out string oldValue, out string comment) || !pending.TryGetValue(key, out string value))
                     {
-                        if (comment.Contains("resumable_kernel") && line[0] == 33) //remove "!" 
-                        {
-                            line = removeLeadingChars(line);
-                        }
                         result.Write(line, 0, line.Length);
                         continue;
                     }
@@ -210,7 +205,7 @@ namespace GralIO
                 "! backend = cuda            ! INU_GPU_BACKEND: cuda (NVIDIA) or hip (AMD)",
                 "! allow_integrated = 1      ! 1: an integrated GPU may be used when no discrete GPU is found",
                 "! fallback_on_startup = 1   ! INU_GPU_FALLBACK_ON_STARTUP: 1 = continue on the CPU if the GPU cannot start, 0 = stop",
-                "! flow_field_overlap = 0    ! 1 = in a transient run with terrain, prepare the flow field of the next weather situation while the GPU computes",
+                "! flow_field_overlap = 0    ! 1 = in a stationary or transient run with terrain and meteopgt.all, prepare the next flow field while the GPU computes",
                 "! nvrtc_dir =               ! INU_GPU_NVRTC_DIR: folder of NVRTC, the NVIDIA runtime compiler",
                 "! hiprtc_dir =              ! INU_GPU_HIPRTC_DIR: folder of hiprtc, the AMD runtime compiler",
                 "! chunk =                   ! INU_GRAL_GPU_CHUNK",
@@ -292,27 +287,6 @@ namespace GralIO
             Key = text.Substring(0, equal).Trim().ToLowerInvariant();
             Value = text.Substring(equal + 1).Trim();
             return Key.Length > 0;
-        }
-        /// <summary>
-        /// Remove leading '!' and ' '
-        /// </summary>
-        private static byte[] removeLeadingChars(byte[] data)
-        {
-            if (data == null || data.Length == 0)
-                return Array.Empty<byte>();
-
-            int start = 0;
-
-            while (start < data.Length &&
-                  (data[start] == (byte)'!' || data[start] == (byte)' '))
-            {
-                start++;
-            }
-
-            byte[] result = new byte[data.Length - start];
-            Array.Copy(data, start, result, 0, result.Length);
-
-            return result;
         }
     }
 }
