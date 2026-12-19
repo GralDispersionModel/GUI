@@ -129,7 +129,7 @@ namespace GralItemForms
                     linepollutant[nr].Items.Add(Main.PollutantList[i]);
                 }
             }
-            listBox1.Items.AddRange(Main.NemoTrafficSituations);
+            comboBox1.Items.AddRange(Main.NemoTrafficSituations);
 
             textBox1.KeyPress += new KeyPressEventHandler(Comma1); //only point as decimal seperator is allowed
         }
@@ -152,7 +152,7 @@ namespace GralItemForms
             EditlinesourcesResizeEnd(null, null);
 
 #if __MonoCS__
-            listBox1.Height = 25;
+            //listBox1.Height = 25;
             trackBar1.Height = 12;
 #endif
         }
@@ -419,7 +419,8 @@ namespace GralItemForms
                         _ls.GetDep()[i] = new Deposition(dep[i]);
                     }
 
-                    listBox1.SelectedIndex = listBox1.TopIndex; // NEMO
+                    //listBox1.SelectedIndex = listBox1.TopIndex; // NEMO
+                    
 
                     _ls.Name = textBox1.Text;
                     _ls.Section = textBox4.Text;
@@ -429,7 +430,7 @@ namespace GralItemForms
                     _ls.Nemo.AvDailyTraffic = Convert.ToInt32(numericUpDown6.Value);
                     _ls.Nemo.ShareHDV = Convert.ToSingle(numericUpDown7.Value);
                     _ls.Nemo.Slope = Convert.ToSingle(numericUpDown4.Value);
-                    _ls.Nemo.TrafficSit = listBox1.SelectedIndex;
+                    _ls.Nemo.TrafficSit = comboBox1.SelectedIndex;
                     _ls.Nemo.BaseYear = Convert.ToInt32(numericUpDown8.Value);
 
                     if (ItemDisplayNr >= ItemData.Count) // new item
@@ -529,7 +530,7 @@ namespace GralItemForms
                 numericUpDown6.Value = St_F.ValueSpan(0, 1000000, _ldata.Nemo.AvDailyTraffic);
                 numericUpDown7.Value = St_F.ValueSpan(-0.1, 100, _ldata.Nemo.ShareHDV);
                 numericUpDown4.Value = St_F.ValueSpan(-10, 10, _ldata.Nemo.Slope);
-                listBox1.SelectedIndex = _ldata.Nemo.TrafficSit;
+                comboBox1.SelectedIndex = _ldata.Nemo.TrafficSit;
                 numericUpDown8.Value = St_F.ValueSpan(1990, 2200, _ldata.Nemo.BaseYear);
 
                 SourceGroupEmission.Clear();
@@ -830,7 +831,7 @@ namespace GralItemForms
         //compute average PC speed based on the chosen traffic situation and the slope
         private void PC_speed()
         {
-            if (listBox1.SelectedIndex != 0)
+            if (comboBox1.SelectedIndex != 0)
             {
                 //read velocities for each vehicle-type according to the driving pattern and the slope
                 Assembly _assembly;
@@ -858,7 +859,7 @@ namespace GralItemForms
                     try
                     {
                         velo = line[k].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                        if (velo[0] == Convert.ToString(listBox1.SelectedItem))
+                        if (velo[0] == Convert.ToString(comboBox1.SelectedItem))
                         {
                             //check for the slope
                             double slpnemo = Convert.ToDouble(velo[2], ic);
@@ -1427,7 +1428,7 @@ namespace GralItemForms
 
         public string GetSelectedListBox1Item()
         {
-            return Convert.ToString(listBox1.SelectedItem);
+            return Convert.ToString(comboBox1.SelectedItem);
         }
 
         public string GetNumberOfVerticesText()
