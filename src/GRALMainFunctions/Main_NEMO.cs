@@ -18,6 +18,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Reflection;
+using System.Reflection.Metadata;
 using System.Text;
 using System.Windows.Forms;
 
@@ -71,23 +72,24 @@ namespace Gral
 
                         //retrieve information about directories, where NEMO input files have to be placed (stored in GRAL.nemo)
                         //Achtung ab NEMO2.0 muessen die Kommentarzeilen, beginnend mit c+Leerzeichen übersprungen werden
-                        StreamReader myreader = new StreamReader(filePaths[0]);
-                        inputfile = myreader.ReadLine();
-                        int count = 0;
-                        while (inputfile != "")
+                        using (StreamReader myreader = new StreamReader(filePaths[0]))
                         {
-                            if (inputfile.Length > 1)
-                            {
-                                if ((inputfile.Substring(0, 2) != "c ") && (inputfile.Substring(0, 2) != "C "))
-                                {
-                                    count += 1;
-                                }
-                                if (count == 7)
-                                    break;
-                            }
                             inputfile = myreader.ReadLine();
+                            int count = 0;
+                            while (inputfile != "")
+                            {
+                                if (inputfile.Length > 1)
+                                {
+                                    if ((inputfile.Substring(0, 2) != "c ") && (inputfile.Substring(0, 2) != "C "))
+                                    {
+                                        count += 1;
+                                    }
+                                    if (count == 7)
+                                        break;
+                                }
+                                inputfile = myreader.ReadLine();
+                            }
                         }
-                        myreader.Close();
 
                         //write location of NEMO input file into the NEMO control file (usually "Strassennetz.txt")
                         File.Delete(inputfile);
@@ -108,750 +110,559 @@ namespace Gral
 
                         //remove existing file
                         File.Delete(newPath);
-
-                        StreamWriter myWriter = File.CreateText(newPath);
                         int linenumber = 1;
                         try
                         {
-                            myWriter.WriteLine("c Strassennetzdaten Modell NEMO");
-                            myWriter.WriteLine("c Version 5.0.0");
-                            myWriter.WriteLine("c");
-                            myWriter.WriteLine("c Bezugsjahr");
-                            //get the year for NEMO simulations
-                            string[] text1 = new string[1000];
-
-                            foreach (LineSourceData _lines in ItemData)
+                            using (StreamWriter myWriter = File.CreateText(newPath))
                             {
-                                if (_lines.Nemo.TrafficSit != 0)
-                                {
-                                    myWriter.WriteLine(_lines.Nemo.BaseYear.ToString());
-                                    break;
-                                }
-                            }
-                            myWriter.WriteLine("c Strassenname,Abschnittsnummer,L [km],Stg [%],Strassentyp [int],JDTV,vmittel_PKW [km/h],vmittel_LNF [km/h],vmittel_Solo-LKW [km/h],vmittel_LSZ [km/h],vmittel_RB [km/h],vmittel_SB [km/h],vmittel_MR-2T [km/h],vmittel_MR-4T [km/h],vmittel_KKR [km/h],vmittel_Free [km/h],Ant. LNF,Ant. SNF,davon Ant. Solo LKW,davon Ant. LSZ,davon Ant. Rb,davon Ant. Libus,Ant. 2 Räder,davon Ant. MR,davon Ant. KKR,JDTP_PKW,JDTP_LNF,JDTP_Solo-LKW,JDTP_LSZ,JDTP_RB,JDTP_SB,JDTP_MR,JDTP_KKR,JDTP_Free,QGr,xvon,yvon,zvon,xbis,ybis,zbis,StrBreit,LSW,pStop PKW [%] ,aBrake PKW [m/s^2],pStop LNF [%] ,aBrake LNF [m/s^2],pStop Solo-LKW [%] ,aBrake Solo-LKW [m/s^2],pStop LSZ [%] ,aBrake LSZ [m/s^2],pStop RB [%] ,aBrake RB [m/s^2],pStop SB [%] ,aBrake SB [m/s^2],pStop MR-2T [%] ,aBrake MR-2T [m/s^2],pStop  MR-4T [%] ,aBrake  MR-4T [m/s^2],pStop KKR [%] ,aBrake KKR [m/s^2],pStop Free [%] ,aBrake Free [m/s^2]");
+                                myWriter.WriteLine("c Strassennetzdaten Modell NEMO");
+                                myWriter.WriteLine("c Version 5.0.0");
+                                myWriter.WriteLine("c");
+                                myWriter.WriteLine("c Bezugsjahr");
+                                //get the year for NEMO simulations
+                                string[] text1 = new string[1000];
 
-                            //read velocities for each vehicle-type according to the driving pattern and the slope
-                            Assembly _assembly;
-                            _assembly = Assembly.GetExecutingAssembly();
-                            StreamReader myReader = new StreamReader(_assembly.GetManifestResourceStream("Gral.Resources.NEMO_velocities.txt"));
-                            string[] line = new string[400];
-                            line[0] = myReader.ReadLine();
-                            string[] velo = new string[13];
-                            string[] velo_prev = new string[13];
-                            for (int k = 1; k < 400; k++)
-                            {
-                                try
+                                foreach (LineSourceData _lines in ItemData)
                                 {
-                                    line[k] = myReader.ReadLine();
-                                }
-                                catch
-                                {
-                                    break;
-                                }
-                            }
-                            myReader.Close();
-
-                            //read kinematic parameters for each vehicle-type according to the driving pattern and the slope
-                            Assembly _assembly_kin;
-                            _assembly_kin = Assembly.GetExecutingAssembly();
-                            myReader = new StreamReader(_assembly_kin.GetManifestResourceStream("Gral.Resources.abreak.txt"));
-                            string[] kinematic = new string[400];
-                            kinematic[0] = myReader.ReadLine();
-                            string[] kine_prev = new string[12];
-                            string[] kine = new string[12];
-                            for (int k = 1; k < 550; k++)
-                            {
-                                try
-                                {
-                                    kinematic[k] = myReader.ReadLine();
-                                }
-                                catch
-                                {
-                                    break;
-                                }
-                            }
-                            myReader.Close();
-
-                            //read more kinematic parameters for each vehicle-type according to the driving pattern and the slope
-                            Assembly _assembly_kin_KKR;
-                            _assembly_kin_KKR = Assembly.GetExecutingAssembly();
-                            myReader = new StreamReader(_assembly_kin_KKR.GetManifestResourceStream("Gral.Resources.abreak_KKR.txt"));
-                            string[] kinematic_KKR = new string[50];
-                            kinematic_KKR[0] = myReader.ReadLine();
-                            string[] kine_KKR = new string[17];
-                            string[] kine_KKR_prev = new string[17];
-                            for (int k = 1; k < 50; k++)
-                            {
-                                try
-                                {
-                                    kinematic_KKR[k] = myReader.ReadLine();
-                                }
-                                catch
-                                {
-                                    break;
-                                }
-                            }
-                            myReader.Close();
-
-                            Assembly _assembly_kin_LNF;
-                            _assembly_kin_LNF = Assembly.GetExecutingAssembly();
-                            myReader = new StreamReader(_assembly_kin_LNF.GetManifestResourceStream("Gral.Resources.abreak_LNF.txt"));
-                            string[] kinematic_LNF = new string[50];
-                            kinematic_LNF[0] = myReader.ReadLine();
-                            string[] kine_LNF = new string[17];
-                            string[] kine_LNF_prev = new string[17];
-                            for (int k = 1; k < 50; k++)
-                            {
-                                try
-                                {
-                                    kinematic_LNF[k] = myReader.ReadLine();
-                                }
-                                catch
-                                {
-                                    break;
-                                }
-                            }
-                            myReader.Close();
-
-                            Assembly _assembly_kin_LSZ;
-                            _assembly_kin_LSZ = Assembly.GetExecutingAssembly();
-                            myReader = new StreamReader(_assembly_kin_LSZ.GetManifestResourceStream("Gral.Resources.abreak_LSZ.txt"));
-                            string[] kinematic_LSZ = new string[50];
-                            kinematic_LSZ[0] = myReader.ReadLine();
-                            string[] kine_LSZ = new string[17];
-                            string[] kine_LSZ_prev = new string[17];
-                            for (int k = 1; k < 50; k++)
-                            {
-                                try
-                                {
-                                    kinematic_LSZ[k] = myReader.ReadLine();
-                                }
-                                catch
-                                {
-                                    break;
-                                }
-                            }
-                            myReader.Close();
-
-                            Assembly _assembly_kin_LKW;
-                            _assembly_kin_LKW = Assembly.GetExecutingAssembly();
-                            myReader = new StreamReader(_assembly_kin_LSZ.GetManifestResourceStream("Gral.Resources.abreak_SoloLKW.txt"));
-                            string[] kinematic_LKW = new string[50];
-                            kinematic_LKW[0] = myReader.ReadLine();
-                            string[] kine_LKW = new string[17];
-                            string[] kine_LKW_prev = new string[17];
-                            for (int k = 1; k < 50; k++)
-                            {
-                                try
-                                {
-                                    kinematic_LKW[k] = myReader.ReadLine();
-                                }
-                                catch
-                                {
-                                    break;
-                                }
-                            }
-                            myReader.Close();
-
-                            Assembly _assembly_kin_MR_2T;
-                            _assembly_kin_MR_2T = Assembly.GetExecutingAssembly();
-                            myReader = new StreamReader(_assembly_kin_MR_2T.GetManifestResourceStream("Gral.Resources.abreak_MR-2T.txt"));
-                            string[] kinematic_MR_2T = new string[50];
-                            kinematic_MR_2T[0] = myReader.ReadLine();
-                            string[] kine_MR_2T = new string[17];
-                            string[] kine_MR_2T_prev = new string[17];
-                            for (int k = 1; k < 50; k++)
-                            {
-                                try
-                                {
-                                    kinematic_MR_2T[k] = myReader.ReadLine();
-                                }
-                                catch
-                                {
-                                    break;
-                                }
-                            }
-                            myReader.Close();
-
-                            Assembly _assembly_kin_MR_4T;
-                            _assembly_kin_MR_4T = Assembly.GetExecutingAssembly();
-                            myReader = new StreamReader(_assembly_kin_MR_4T.GetManifestResourceStream("Gral.Resources.abreak_MR-4T.txt"));
-                            string[] kinematic_MR_4T = new string[50];
-                            kinematic_MR_4T[0] = myReader.ReadLine();
-                            string[] kine_MR_4T = new string[17];
-                            string[] kine_MR_4T_prev = new string[17];
-                            for (int k = 1; k < 50; k++)
-                            {
-                                try
-                                {
-                                    kinematic_MR_4T[k] = myReader.ReadLine();
-                                }
-                                catch
-                                {
-                                    break;
-                                }
-                            }
-                            myReader.Close();
-
-                            Assembly _assembly_kin_PKW;
-                            _assembly_kin_PKW = Assembly.GetExecutingAssembly();
-                            myReader = new StreamReader(_assembly_kin_PKW.GetManifestResourceStream("Gral.Resources.abreak_PKW.txt"));
-                            string[] kinematic_PKW = new string[50];
-                            kinematic_PKW[0] = myReader.ReadLine();
-                            string[] kine_PKW = new string[17];
-                            string[] kine_PKW_prev = new string[17];
-                            for (int k = 1; k < 50; k++)
-                            {
-                                try
-                                {
-                                    kinematic_PKW[k] = myReader.ReadLine();
-                                }
-                                catch
-                                {
-                                    break;
-                                }
-                            }
-                            myReader.Close();
-
-                            Assembly _assembly_kin_RB;
-                            _assembly_kin_RB = Assembly.GetExecutingAssembly();
-                            myReader = new StreamReader(_assembly_kin_RB.GetManifestResourceStream("Gral.Resources.abreak_RB.txt"));
-                            string[] kinematic_RB = new string[50];
-                            kinematic_RB[0] = myReader.ReadLine();
-                            string[] kine_RB = new string[17];
-                            string[] kine_RB_prev = new string[17];
-                            for (int k = 1; k < 50; k++)
-                            {
-                                try
-                                {
-                                    kinematic_RB[k] = myReader.ReadLine();
-                                }
-                                catch
-                                {
-                                    break;
-                                }
-                            }
-                            myReader.Close();
-
-                            Assembly _assembly_kin_SB;
-                            _assembly_kin_SB = Assembly.GetExecutingAssembly();
-                            myReader = new StreamReader(_assembly_kin_SB.GetManifestResourceStream("Gral.Resources.abreak_SB.txt"));
-                            string[] kinematic_SB = new string[50];
-                            kinematic_SB[0] = myReader.ReadLine();
-                            string[] kine_SB = new string[17];
-                            string[] kine_SB_prev = new string[17];
-                            for (int k = 1; k < 50; k++)
-                            {
-                                try
-                                {
-                                    kinematic_SB[k] = myReader.ReadLine();
-                                }
-                                catch
-                                {
-                                    break;
-                                }
-                            }
-                            myReader.Close();
-
-                            Assembly _assembly_kin_SoloLKW;
-                            _assembly_kin_SoloLKW = Assembly.GetExecutingAssembly();
-                            myReader = new StreamReader(_assembly_kin_SoloLKW.GetManifestResourceStream("Gral.Resources.abreak_SoloLKW.txt"));
-                            string[] kinematic_SoloLKW = new string[50];
-                            kinematic_SoloLKW[0] = myReader.ReadLine();
-                            string[] kine_SoloLKW = new string[17];
-                            string[] kine_SoloLKW_prev = new string[17];
-                            for (int k = 1; k < 50; k++)
-                            {
-                                try
-                                {
-                                    kinematic_SoloLKW[k] = myReader.ReadLine();
-                                }
-                                catch
-                                {
-                                    break;
-                                }
-                            }
-                            myReader.Close();
-
-                            foreach (LineSourceData _lines in ItemData)
-                            {
-                                //treat only those line sources with a defined traffic situation
-                                if (_lines.Nemo.TrafficSit != 0)
-                                {
-                                    double v1 = 0;
-                                    double v3 = 0;
-                                    double v5 = 0;
-                                    double v6 = 0;
-                                    double v7 = 0;
-                                    double v9 = 0;
-
-                                    //get velocities for each vehicle-type according to the driving pattern and the slope
-                                    for (int n = 0; n < 400; n++)
+                                    if (_lines.Nemo.TrafficSit != 0)
                                     {
-                                        try
+                                        myWriter.WriteLine(_lines.Nemo.BaseYear.ToString());
+                                        break;
+                                    }
+                                }
+                                myWriter.WriteLine("c Street name, Section number, Length[km], Grd[%], Street typ[int], JDTV, vmean_PC[km / h], vmean_LCV[km / h], vmean_HDV - RT[km / h], vmean_HDV - TT[km / h], vmean_Coach[km / h], vmean_UB[km / h], vmean_MC - 2S[km / h], vmean_MC - 4S[km / h], vmean_Moped[km / h], vmean_EBike[km / h], Share LCV, Share HDV, thereof share HDV - RT, thereof share HDV - TT, thereof share Coach, thereof share UB, Share 2 - Wheeler, thereof share MC, thereof share Moped, Share EBike, JDTP_PC, JDTP_LCV, JDTP_HDV - RT, JDTP_HDV - TT, JDTP_Coach, JDTP_UB, JDTP_MC, JDTP_Moped, JDTP_EBike, QGr, x_from, y_from, z_from, x_to, y_to, z_to, StrWidth, HNB, p Stop PC[%], aBrake PC[m / s ^ 2], p Stop LCV[%], aBrake LCV[m / s ^ 2], p Stop HDV - RT[%], aBrake HDV - RT[m / s ^ 2], p Stop HDV - TT[%], aBrake HDV - TT[m / s ^ 2], p Stop Coach[%], aBrake Coach[m / s ^ 2], p Stop UB[%], aBrake UB[m / s ^ 2], p Stop MC - 2S[%], aBrake MC - 2S[m / s ^ 2], p Stop MC - 4S[%], aBrake MC - 4S[m / s ^ 2], p Stop Moped[%], aBrake Moped[m / s ^ 2], p Stop EBike[%], aBrake EBike[m / s ^ 2]");
+
+                                //read velocities for each vehicle-type according to the driving pattern and the slope
+                                string[] line = ReadFromManifestRessource(Assembly.GetExecutingAssembly().GetManifestResourceStream("Gral.Resources.NEMO_velocities.txt"), 400);
+                                string[] velo = new string[13];
+                                string[] velo_prev = new string[13];
+
+                                //read kinematic parameters for each vehicle-type according to the driving pattern and the slope
+                                string[] kinematic = ReadFromManifestRessource(Assembly.GetExecutingAssembly().GetManifestResourceStream("Gral.Resources.abreak.txt"), 400);
+                                string[] kine_prev = new string[12];
+                                string[] kine = new string[12];
+
+                                //read more kinematic parameters for each vehicle-type according to the driving pattern and the slope
+                                string[] kinematic_KKR = ReadFromManifestRessource(Assembly.GetExecutingAssembly().GetManifestResourceStream("Gral.Resources.abreak_KKR.txt"), 50);
+                                string[] kine_KKR = new string[17];
+                                string[] kine_KKR_prev = new string[17];
+
+                                string[] kinematic_LNF = ReadFromManifestRessource(Assembly.GetExecutingAssembly().GetManifestResourceStream("Gral.Resources.abreak_LNF.txt"), 50);
+                                string[] kine_LNF = new string[17];
+                                string[] kine_LNF_prev = new string[17];
+
+                                string[] kinematic_LSZ = ReadFromManifestRessource(Assembly.GetExecutingAssembly().GetManifestResourceStream("Gral.Resources.abreak_LSZ.txt"), 50);
+                                string[] kine_LSZ = new string[17];
+                                string[] kine_LSZ_prev = new string[17];
+
+                                string[] kinematic_LKW = ReadFromManifestRessource(Assembly.GetExecutingAssembly().GetManifestResourceStream("Gral.Resources.abreak_SoloLKW.txt"), 50);
+                                string[] kine_LKW = new string[17];
+                                string[] kine_LKW_prev = new string[17];
+
+                                string[] kinematic_MR_2T = ReadFromManifestRessource(Assembly.GetExecutingAssembly().GetManifestResourceStream("Gral.Resources.abreak_MR-2T.txt"), 50);
+                                string[] kine_MR_2T = new string[17];
+                                string[] kine_MR_2T_prev = new string[17];
+
+                                string[] kinematic_MR_4T = ReadFromManifestRessource(Assembly.GetExecutingAssembly().GetManifestResourceStream("Gral.Resources.abreak_MR-4T.txt"), 50);
+                                string[] kine_MR_4T = new string[17];
+                                string[] kine_MR_4T_prev = new string[17];
+
+                                string[] kinematic_PKW = ReadFromManifestRessource(Assembly.GetExecutingAssembly().GetManifestResourceStream("Gral.Resources.abreak_PKW.txt"), 50);
+                                string[] kine_PKW = new string[17];
+                                string[] kine_PKW_prev = new string[17];
+
+                                string[] kinematic_RB = ReadFromManifestRessource(Assembly.GetExecutingAssembly().GetManifestResourceStream("Gral.Resources.abreak_RB.txt"), 50);
+                                string[] kine_RB = new string[17];
+                                string[] kine_RB_prev = new string[17];
+
+                                string[] kinematic_SB = ReadFromManifestRessource(Assembly.GetExecutingAssembly().GetManifestResourceStream("Gral.Resources.abreak_SB.txt"), 50);
+                                string[] kine_SB = new string[17];
+                                string[] kine_SB_prev = new string[17];
+
+                                string[] kinematic_SoloLKW = ReadFromManifestRessource(Assembly.GetExecutingAssembly().GetManifestResourceStream("Gral.Resources.abreak_SoloLKW.txt"), 50);
+                                string[] kine_SoloLKW = new string[17];
+                                string[] kine_SoloLKW_prev = new string[17];
+
+                                
+                                foreach (LineSourceData _lines in ItemData)
+                                {
+                                    //treat only those line sources with a defined traffic situation
+                                    if (_lines.Nemo.TrafficSit != 0)
+                                    {
+                                        double v1 = 0;
+                                        double v3 = 0;
+                                        double v5 = 0;
+                                        double v6 = 0;
+                                        double v7 = 0;
+                                        double v9 = 0;
+
+                                        //get velocities for each vehicle-type according to the driving pattern and the slope
+                                        for (int n = 0; n < 400; n++)
                                         {
-                                            velo = line[n].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                            if ((velo[0] == Main.NemoTrafficSituations[_lines.Nemo.TrafficSit]) && (Convert.ToDouble(velo[2].Replace(".", decsep)) >= _lines.Nemo.Slope))
+                                            try
                                             {
-                                                velo_prev = line[n - 1].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                                v1 = Convert.ToDouble(velo_prev[4].Replace(".", decsep)) + (Convert.ToDouble(velo[4].Replace(".", decsep)) - Convert.ToDouble(velo_prev[4].Replace(".", decsep))) / (Convert.ToDouble(velo[2].Replace(".", decsep)) - Convert.ToDouble(velo_prev[2].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(velo_prev[2].Replace(".", decsep)));
-                                                v3 = Convert.ToDouble(velo_prev[6].Replace(".", decsep)) + (Convert.ToDouble(velo[6].Replace(".", decsep)) - Convert.ToDouble(velo_prev[6].Replace(".", decsep))) / (Convert.ToDouble(velo[2].Replace(".", decsep)) - Convert.ToDouble(velo_prev[2].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(velo_prev[2].Replace(".", decsep)));
-                                                v5 = Convert.ToDouble(velo_prev[8].Replace(".", decsep)) + (Convert.ToDouble(velo[8].Replace(".", decsep)) - Convert.ToDouble(velo_prev[8].Replace(".", decsep))) / (Convert.ToDouble(velo[2].Replace(".", decsep)) - Convert.ToDouble(velo_prev[2].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(velo_prev[2].Replace(".", decsep)));
-                                                v6 = Convert.ToDouble(velo_prev[9].Replace(".", decsep)) + (Convert.ToDouble(velo[9].Replace(".", decsep)) - Convert.ToDouble(velo_prev[9].Replace(".", decsep))) / (Convert.ToDouble(velo[2].Replace(".", decsep)) - Convert.ToDouble(velo_prev[2].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(velo_prev[2].Replace(".", decsep)));
-                                                v7 = Convert.ToDouble(velo_prev[10].Replace(".", decsep)) + (Convert.ToDouble(velo[10].Replace(".", decsep)) - Convert.ToDouble(velo_prev[10].Replace(".", decsep))) / (Convert.ToDouble(velo[2].Replace(".", decsep)) - Convert.ToDouble(velo_prev[2].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(velo_prev[2].Replace(".", decsep)));
-                                                v9 = Convert.ToDouble(velo_prev[12].Replace(".", decsep)) + (Convert.ToDouble(velo[12].Replace(".", decsep)) - Convert.ToDouble(velo_prev[12].Replace(".", decsep))) / (Convert.ToDouble(velo[2].Replace(".", decsep)) - Convert.ToDouble(velo_prev[2].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(velo_prev[2].Replace(".", decsep)));
-                                                break;
+                                                velo = line[n].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                if ((velo[0] == Main.NemoTrafficSituations[_lines.Nemo.TrafficSit]) && (Convert.ToDouble(velo[2].Replace(".", decsep)) >= _lines.Nemo.Slope))
+                                                {
+                                                    velo_prev = line[n - 1].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                    v1 = Convert.ToDouble(velo_prev[4].Replace(".", decsep)) + (Convert.ToDouble(velo[4].Replace(".", decsep)) - Convert.ToDouble(velo_prev[4].Replace(".", decsep))) / (Convert.ToDouble(velo[2].Replace(".", decsep)) - Convert.ToDouble(velo_prev[2].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(velo_prev[2].Replace(".", decsep)));
+                                                    v3 = Convert.ToDouble(velo_prev[6].Replace(".", decsep)) + (Convert.ToDouble(velo[6].Replace(".", decsep)) - Convert.ToDouble(velo_prev[6].Replace(".", decsep))) / (Convert.ToDouble(velo[2].Replace(".", decsep)) - Convert.ToDouble(velo_prev[2].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(velo_prev[2].Replace(".", decsep)));
+                                                    v5 = Convert.ToDouble(velo_prev[8].Replace(".", decsep)) + (Convert.ToDouble(velo[8].Replace(".", decsep)) - Convert.ToDouble(velo_prev[8].Replace(".", decsep))) / (Convert.ToDouble(velo[2].Replace(".", decsep)) - Convert.ToDouble(velo_prev[2].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(velo_prev[2].Replace(".", decsep)));
+                                                    v6 = Convert.ToDouble(velo_prev[9].Replace(".", decsep)) + (Convert.ToDouble(velo[9].Replace(".", decsep)) - Convert.ToDouble(velo_prev[9].Replace(".", decsep))) / (Convert.ToDouble(velo[2].Replace(".", decsep)) - Convert.ToDouble(velo_prev[2].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(velo_prev[2].Replace(".", decsep)));
+                                                    v7 = Convert.ToDouble(velo_prev[10].Replace(".", decsep)) + (Convert.ToDouble(velo[10].Replace(".", decsep)) - Convert.ToDouble(velo_prev[10].Replace(".", decsep))) / (Convert.ToDouble(velo[2].Replace(".", decsep)) - Convert.ToDouble(velo_prev[2].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(velo_prev[2].Replace(".", decsep)));
+                                                    v9 = Convert.ToDouble(velo_prev[12].Replace(".", decsep)) + (Convert.ToDouble(velo[12].Replace(".", decsep)) - Convert.ToDouble(velo_prev[12].Replace(".", decsep))) / (Convert.ToDouble(velo[2].Replace(".", decsep)) - Convert.ToDouble(velo_prev[2].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(velo_prev[2].Replace(".", decsep)));
+                                                    break;
+                                                }
+                                            }
+                                            catch
+                                            {
                                             }
                                         }
-                                        catch
+                                        //compute length of street
+                                        double length = St_F.CalcLenght(_lines.Pt) / 1000; // lenght in km
+
+                                        //compute HDV-share
+                                        double hdv_share = Math.Round(_lines.Nemo.ShareHDV / 100, 2);
+
+                                        //compute kinematic parameters for each vehicle type in dependence on vehicle speed and slope
+                                        double slope = _lines.Nemo.Slope;
+                                        int str_typ = Convert.ToInt32(velo[3]);
+                                        double v_int = 0;
+                                        double a_PKW = 0;
+                                        double a_PKW1 = 0;
+                                        double a_PKW2 = 0;
+                                        double a_LNF = 0;
+                                        double a_LNF1 = 0;
+                                        double a_LNF2 = 0;
+                                        double a_LKW = 0;
+                                        double a_LKW1 = 0;
+                                        double a_LKW2 = 0;
+                                        double a_LSZ = 0;
+                                        double a_LSZ1 = 0;
+                                        double a_LSZ2 = 0;
+                                        double a_RB = 0;
+                                        double a_RB1 = 0;
+                                        double a_RB2 = 0;
+                                        double a_SB = 0;
+                                        double a_SB1 = 0;
+                                        double a_SB2 = 0;
+                                        double a_MR_2T = 0;
+                                        double a_MR_2T1 = 0;
+                                        double a_MR_2T2 = 0;
+                                        double a_MR_4T = 0;
+                                        double a_MR_4T1 = 0;
+                                        double a_MR_4T2 = 0;
+                                        double a_KKR = 0;
+                                        double a_KKR1 = 0;
+                                        double a_KKR2 = 0;
+
+                                        double stop_PKW = 0;
+                                        double stop_LNF = 0;
+                                        double stop_LKW = 0;
+                                        double stop_LSZ = 0;
+                                        double stop_RB = 0;
+                                        double stop_SB = 0;
+                                        double stop_MR_2T = 0;
+                                        double stop_MR_4T = 0;
+                                        double stop_KKR = 0;
+
+
+                                        //get kinematic parameters for PKW and LNF according to vehicle speed and the slope (from abreak.txt)
+                                        for (int n = 1; n < 550; n++)
                                         {
-                                        }
-                                    }
-                                    //compute length of street
-                                    double length = St_F.CalcLenght(_lines.Pt);
-
-                                    //compute HDV-share
-                                    double hdv_share = Math.Round(_lines.Nemo.ShareHDV / 100, 2);
-
-                                    //compute kinematic parameters for each vehicle type in dependence on vehicle speed and slope
-                                    double slope = _lines.Nemo.Slope;
-                                    int str_typ = Convert.ToInt32(velo[3]);
-                                    double v_int = 0;
-                                    double a_PKW = 0;
-                                    double a_PKW1 = 0;
-                                    double a_PKW2 = 0;
-                                    double a_LNF = 0;
-                                    double a_LNF1 = 0;
-                                    double a_LNF2 = 0;
-                                    double a_LKW = 0;
-                                    double a_LKW1 = 0;
-                                    double a_LKW2 = 0;
-                                    double a_LSZ = 0;
-                                    double a_LSZ1 = 0;
-                                    double a_LSZ2 = 0;
-                                    double a_RB = 0;
-                                    double a_RB1 = 0;
-                                    double a_RB2 = 0;
-                                    double a_SB = 0;
-                                    double a_SB1 = 0;
-                                    double a_SB2 = 0;
-                                    double a_MR_2T = 0;
-                                    double a_MR_2T1 = 0;
-                                    double a_MR_2T2 = 0;
-                                    double a_MR_4T = 0;
-                                    double a_MR_4T1 = 0;
-                                    double a_MR_4T2 = 0;
-                                    double a_KKR = 0;
-                                    double a_KKR1 = 0;
-                                    double a_KKR2 = 0;
-
-                                    double stop_PKW = 0;
-                                    double stop_LNF = 0;
-                                    double stop_LKW = 0;
-                                    double stop_LSZ = 0;
-                                    double stop_RB = 0;
-                                    double stop_SB = 0;
-                                    double stop_MR_2T = 0;
-                                    double stop_MR_4T = 0;
-                                    double stop_KKR = 0;
-
-
-                                    //get kinematic parameters for PKW and LNF according to vehicle speed and the slope (from abreak.txt)
-                                    for (int n = 1; n < 550; n++)
-                                    {
-                                        try
-                                        {
-                                            kine = kinematic[n].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                            if ((v1 < Convert.ToDouble(kine[0])) && (_lines.Nemo.Slope < Convert.ToDouble(kine[1].Replace(".", decsep))))
+                                            try
                                             {
-                                                //interpolate values
-                                                kine_prev = kinematic[n - 1].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                                v_int = Convert.ToDouble(kine_prev[0].Replace(".", decsep));
-                                                a_PKW1 = Convert.ToDouble(kine_prev[2].Replace(".", decsep)) + (Convert.ToDouble(kine[2].Replace(".", decsep)) - Convert.ToDouble(kine_prev[2].Replace(".", decsep))) / (Convert.ToDouble(kine[1].Replace(".", decsep)) - Convert.ToDouble(kine_prev[1].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(kine_prev[1].Replace(".", decsep)));
-                                                kine = kinematic[n - 13].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                                kine_prev = kinematic[n - 14].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                                a_PKW2 = Convert.ToDouble(kine_prev[2].Replace(".", decsep)) + (Convert.ToDouble(kine[2].Replace(".", decsep)) - Convert.ToDouble(kine_prev[2].Replace(".", decsep))) / (Convert.ToDouble(kine[1].Replace(".", decsep)) - Convert.ToDouble(kine_prev[1].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(kine_prev[1].Replace(".", decsep)));
-                                                a_PKW = a_PKW2 + (a_PKW1 - a_PKW2) / (v_int - Convert.ToDouble(kine[0])) * (v1 - Convert.ToDouble(kine[0]));
-
                                                 kine = kinematic[n].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                                kine_prev = kinematic[n - 1].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                                v_int = Convert.ToDouble(kine_prev[0].Replace(".", decsep));
-                                                a_LNF1 = Convert.ToDouble(kine_prev[3].Replace(".", decsep)) + (Convert.ToDouble(kine[3].Replace(".", decsep)) - Convert.ToDouble(kine_prev[3].Replace(".", decsep))) / (Convert.ToDouble(kine[1].Replace(".", decsep)) - Convert.ToDouble(kine_prev[1].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(kine_prev[1].Replace(".", decsep)));
-                                                kine = kinematic[n - 13].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                                kine_prev = kinematic[n - 14].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                                a_LNF2 = Convert.ToDouble(kine_prev[3].Replace(".", decsep)) + (Convert.ToDouble(kine[3].Replace(".", decsep)) - Convert.ToDouble(kine_prev[3].Replace(".", decsep))) / (Convert.ToDouble(kine[1].Replace(".", decsep)) - Convert.ToDouble(kine_prev[1].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(kine_prev[1].Replace(".", decsep)));
-                                                a_LNF = a_LNF2 + (a_LNF1 - a_LNF2) / (v_int - Convert.ToDouble(kine[0])) * (v1 - Convert.ToDouble(kine[0]));
+                                                if ((v1 < Convert.ToDouble(kine[0])) && (_lines.Nemo.Slope < Convert.ToDouble(kine[1].Replace(".", decsep))))
+                                                {
+                                                    //interpolate values
+                                                    kine_prev = kinematic[n - 1].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                    v_int = Convert.ToDouble(kine_prev[0].Replace(".", decsep));
+                                                    a_PKW1 = Convert.ToDouble(kine_prev[2].Replace(".", decsep)) + (Convert.ToDouble(kine[2].Replace(".", decsep)) - Convert.ToDouble(kine_prev[2].Replace(".", decsep))) / (Convert.ToDouble(kine[1].Replace(".", decsep)) - Convert.ToDouble(kine_prev[1].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(kine_prev[1].Replace(".", decsep)));
+                                                    kine = kinematic[n - 13].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                    kine_prev = kinematic[n - 14].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                    a_PKW2 = Convert.ToDouble(kine_prev[2].Replace(".", decsep)) + (Convert.ToDouble(kine[2].Replace(".", decsep)) - Convert.ToDouble(kine_prev[2].Replace(".", decsep))) / (Convert.ToDouble(kine[1].Replace(".", decsep)) - Convert.ToDouble(kine_prev[1].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(kine_prev[1].Replace(".", decsep)));
+                                                    a_PKW = a_PKW2 + (a_PKW1 - a_PKW2) / (v_int - Convert.ToDouble(kine[0])) * (v1 - Convert.ToDouble(kine[0]));
 
-                                                break;
+                                                    kine = kinematic[n].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                    kine_prev = kinematic[n - 1].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                    v_int = Convert.ToDouble(kine_prev[0].Replace(".", decsep));
+                                                    a_LNF1 = Convert.ToDouble(kine_prev[3].Replace(".", decsep)) + (Convert.ToDouble(kine[3].Replace(".", decsep)) - Convert.ToDouble(kine_prev[3].Replace(".", decsep))) / (Convert.ToDouble(kine[1].Replace(".", decsep)) - Convert.ToDouble(kine_prev[1].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(kine_prev[1].Replace(".", decsep)));
+                                                    kine = kinematic[n - 13].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                    kine_prev = kinematic[n - 14].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                    a_LNF2 = Convert.ToDouble(kine_prev[3].Replace(".", decsep)) + (Convert.ToDouble(kine[3].Replace(".", decsep)) - Convert.ToDouble(kine_prev[3].Replace(".", decsep))) / (Convert.ToDouble(kine[1].Replace(".", decsep)) - Convert.ToDouble(kine_prev[1].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(kine_prev[1].Replace(".", decsep)));
+                                                    a_LNF = a_LNF2 + (a_LNF1 - a_LNF2) / (v_int - Convert.ToDouble(kine[0])) * (v1 - Convert.ToDouble(kine[0]));
+
+                                                    break;
+                                                }
+                                            }
+                                            catch
+                                            {
                                             }
                                         }
-                                        catch
-                                        {
-                                        }
-                                    }
 
-                                    //get kinematic parameters for LKW and LSZ according to vehicle speed and the slope (from abreak.txt)
-                                    for (int n = 1; n < 550; n++)
-                                    {
-                                        try
+                                        //get kinematic parameters for LKW and LSZ according to vehicle speed and the slope (from abreak.txt)
+                                        for (int n = 1; n < 550; n++)
                                         {
-                                            kine = kinematic[n].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                            if ((v3 < Convert.ToDouble(kine[0])) && (_lines.Nemo.Slope < Convert.ToDouble(kine[1].Replace(".", decsep))))
+                                            try
                                             {
-                                                //interpolate values
-                                                kine_prev = kinematic[n - 1].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                                v_int = Convert.ToDouble(kine_prev[0].Replace(".", decsep));
-                                                a_LKW1 = Convert.ToDouble(kine_prev[4].Replace(".", decsep)) + (Convert.ToDouble(kine[4].Replace(".", decsep)) - Convert.ToDouble(kine_prev[4].Replace(".", decsep))) / (Convert.ToDouble(kine[1].Replace(".", decsep)) - Convert.ToDouble(kine_prev[1].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(kine_prev[1].Replace(".", decsep)));
-                                                kine = kinematic[n - 13].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                                kine_prev = kinematic[n - 14].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                                a_LKW2 = Convert.ToDouble(kine_prev[4].Replace(".", decsep)) + (Convert.ToDouble(kine[4].Replace(".", decsep)) - Convert.ToDouble(kine_prev[4].Replace(".", decsep))) / (Convert.ToDouble(kine[1].Replace(".", decsep)) - Convert.ToDouble(kine_prev[1].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(kine_prev[1].Replace(".", decsep)));
-                                                a_LKW = a_LKW2 + (a_LKW1 - a_LKW2) / (v_int - Convert.ToDouble(kine[0])) * (v3 - Convert.ToDouble(kine[0]));
-
                                                 kine = kinematic[n].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                                kine_prev = kinematic[n - 1].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                                v_int = Convert.ToDouble(kine_prev[0].Replace(".", decsep));
-                                                a_LSZ1 = Convert.ToDouble(kine_prev[5].Replace(".", decsep)) + (Convert.ToDouble(kine[5].Replace(".", decsep)) - Convert.ToDouble(kine_prev[5].Replace(".", decsep))) / (Convert.ToDouble(kine[1].Replace(".", decsep)) - Convert.ToDouble(kine_prev[1].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(kine_prev[1].Replace(".", decsep)));
-                                                kine = kinematic[n - 13].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                                kine_prev = kinematic[n - 14].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                                a_LSZ2 = Convert.ToDouble(kine_prev[5].Replace(".", decsep)) + (Convert.ToDouble(kine[5].Replace(".", decsep)) - Convert.ToDouble(kine_prev[5].Replace(".", decsep))) / (Convert.ToDouble(kine[1].Replace(".", decsep)) - Convert.ToDouble(kine_prev[1].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(kine_prev[1].Replace(".", decsep)));
-                                                a_LSZ = a_LSZ2 + (a_LSZ1 - a_LSZ2) / (v_int - Convert.ToDouble(kine[0])) * (v3 - Convert.ToDouble(kine[0]));
+                                                if ((v3 < Convert.ToDouble(kine[0])) && (_lines.Nemo.Slope < Convert.ToDouble(kine[1].Replace(".", decsep))))
+                                                {
+                                                    //interpolate values
+                                                    kine_prev = kinematic[n - 1].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                    v_int = Convert.ToDouble(kine_prev[0].Replace(".", decsep));
+                                                    a_LKW1 = Convert.ToDouble(kine_prev[4].Replace(".", decsep)) + (Convert.ToDouble(kine[4].Replace(".", decsep)) - Convert.ToDouble(kine_prev[4].Replace(".", decsep))) / (Convert.ToDouble(kine[1].Replace(".", decsep)) - Convert.ToDouble(kine_prev[1].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(kine_prev[1].Replace(".", decsep)));
+                                                    kine = kinematic[n - 13].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                    kine_prev = kinematic[n - 14].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                    a_LKW2 = Convert.ToDouble(kine_prev[4].Replace(".", decsep)) + (Convert.ToDouble(kine[4].Replace(".", decsep)) - Convert.ToDouble(kine_prev[4].Replace(".", decsep))) / (Convert.ToDouble(kine[1].Replace(".", decsep)) - Convert.ToDouble(kine_prev[1].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(kine_prev[1].Replace(".", decsep)));
+                                                    a_LKW = a_LKW2 + (a_LKW1 - a_LKW2) / (v_int - Convert.ToDouble(kine[0])) * (v3 - Convert.ToDouble(kine[0]));
 
-                                                break;
+                                                    kine = kinematic[n].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                    kine_prev = kinematic[n - 1].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                    v_int = Convert.ToDouble(kine_prev[0].Replace(".", decsep));
+                                                    a_LSZ1 = Convert.ToDouble(kine_prev[5].Replace(".", decsep)) + (Convert.ToDouble(kine[5].Replace(".", decsep)) - Convert.ToDouble(kine_prev[5].Replace(".", decsep))) / (Convert.ToDouble(kine[1].Replace(".", decsep)) - Convert.ToDouble(kine_prev[1].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(kine_prev[1].Replace(".", decsep)));
+                                                    kine = kinematic[n - 13].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                    kine_prev = kinematic[n - 14].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                    a_LSZ2 = Convert.ToDouble(kine_prev[5].Replace(".", decsep)) + (Convert.ToDouble(kine[5].Replace(".", decsep)) - Convert.ToDouble(kine_prev[5].Replace(".", decsep))) / (Convert.ToDouble(kine[1].Replace(".", decsep)) - Convert.ToDouble(kine_prev[1].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(kine_prev[1].Replace(".", decsep)));
+                                                    a_LSZ = a_LSZ2 + (a_LSZ1 - a_LSZ2) / (v_int - Convert.ToDouble(kine[0])) * (v3 - Convert.ToDouble(kine[0]));
+
+                                                    break;
+                                                }
+                                            }
+                                            catch
+                                            {
                                             }
                                         }
-                                        catch
-                                        {
-                                        }
-                                    }
 
-                                    //get kinematic parameters for RB according to vehicle speed and the slope (from abreak.txt)
-                                    for (int n = 1; n < 550; n++)
-                                    {
-                                        try
+                                        //get kinematic parameters for RB according to vehicle speed and the slope (from abreak.txt)
+                                        for (int n = 1; n < 550; n++)
                                         {
-                                            kine = kinematic[n].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                            if ((v5 < Convert.ToDouble(kine[0])) && (_lines.Nemo.Slope < Convert.ToDouble(kine[1].Replace(".", decsep))))
+                                            try
                                             {
-                                                //interpolate values
-                                                kine_prev = kinematic[n - 1].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                                v_int = Convert.ToDouble(kine_prev[0].Replace(".", decsep));
-                                                a_RB1 = Convert.ToDouble(kine_prev[6].Replace(".", decsep)) + (Convert.ToDouble(kine[6].Replace(".", decsep)) - Convert.ToDouble(kine_prev[6].Replace(".", decsep))) / (Convert.ToDouble(kine[1].Replace(".", decsep)) - Convert.ToDouble(kine_prev[1].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(kine_prev[1].Replace(".", decsep)));
-                                                kine = kinematic[n - 13].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                                kine_prev = kinematic[n - 14].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                                a_RB2 = Convert.ToDouble(kine_prev[6].Replace(".", decsep)) + (Convert.ToDouble(kine[6].Replace(".", decsep)) - Convert.ToDouble(kine_prev[6].Replace(".", decsep))) / (Convert.ToDouble(kine[1].Replace(".", decsep)) - Convert.ToDouble(kine_prev[1].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(kine_prev[1].Replace(".", decsep)));
-                                                a_RB = a_RB2 + (a_RB1 - a_RB2) / (v_int - Convert.ToDouble(kine[0])) * (v5 - Convert.ToDouble(kine[0]));
-
-                                                break;
-                                            }
-                                        }
-                                        catch
-                                        {
-                                        }
-                                    }
-
-                                    //get kinematic parameters for SB according to vehicle speed and the slope (from abreak.txt)
-                                    for (int n = 1; n < 550; n++)
-                                    {
-                                        try
-                                        {
-                                            kine = kinematic[n].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                            if ((v6 < Convert.ToDouble(kine[0])) && (_lines.Nemo.Slope < Convert.ToDouble(kine[1].Replace(".", decsep))))
-                                            {
-                                                //interpolate values
-                                                kine_prev = kinematic[n - 1].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                                v_int = Convert.ToDouble(kine_prev[0].Replace(".", decsep));
-                                                a_SB1 = Convert.ToDouble(kine_prev[7].Replace(".", decsep)) + (Convert.ToDouble(kine[7].Replace(".", decsep)) - Convert.ToDouble(kine_prev[7].Replace(".", decsep))) / (Convert.ToDouble(kine[1].Replace(".", decsep)) - Convert.ToDouble(kine_prev[1].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(kine_prev[1].Replace(".", decsep)));
-                                                kine = kinematic[n - 13].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                                kine_prev = kinematic[n - 14].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                                a_SB2 = Convert.ToDouble(kine_prev[7].Replace(".", decsep)) + (Convert.ToDouble(kine[7].Replace(".", decsep)) - Convert.ToDouble(kine_prev[7].Replace(".", decsep))) / (Convert.ToDouble(kine[1].Replace(".", decsep)) - Convert.ToDouble(kine_prev[1].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(kine_prev[1].Replace(".", decsep)));
-                                                a_SB = a_SB2 + (a_SB1 - a_SB2) / (v_int - Convert.ToDouble(kine[0])) * (v6 - Convert.ToDouble(kine[0]));
-
-                                                break;
-                                            }
-                                        }
-                                        catch
-                                        {
-                                        }
-                                    }
-
-                                    //get kinematic parameters for MR-2T and MR-4T according to vehicle speed and the slope (from abreak.txt)
-                                    for (int n = 1; n < 550; n++)
-                                    {
-                                        try
-                                        {
-                                            kine = kinematic[n].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                            if ((v7 < Convert.ToDouble(kine[0])) && (_lines.Nemo.Slope < Convert.ToDouble(kine[1].Replace(".", decsep))))
-                                            {
-                                                //interpolate values
-                                                kine_prev = kinematic[n - 1].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                                v_int = Convert.ToDouble(kine_prev[0].Replace(".", decsep));
-                                                a_MR_2T1 = Convert.ToDouble(kine_prev[8].Replace(".", decsep)) + (Convert.ToDouble(kine[8].Replace(".", decsep)) - Convert.ToDouble(kine_prev[8].Replace(".", decsep))) / (Convert.ToDouble(kine[1].Replace(".", decsep)) - Convert.ToDouble(kine_prev[1].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(kine_prev[1].Replace(".", decsep)));
-                                                kine = kinematic[n - 13].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                                kine_prev = kinematic[n - 14].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                                a_MR_2T2 = Convert.ToDouble(kine_prev[8].Replace(".", decsep)) + (Convert.ToDouble(kine[8].Replace(".", decsep)) - Convert.ToDouble(kine_prev[8].Replace(".", decsep))) / (Convert.ToDouble(kine[1].Replace(".", decsep)) - Convert.ToDouble(kine_prev[1].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(kine_prev[1].Replace(".", decsep)));
-                                                a_MR_2T = a_MR_2T2 + (a_MR_2T1 - a_MR_2T2) / (v_int - Convert.ToDouble(kine[0])) * (v7 - Convert.ToDouble(kine[0]));
-
-
                                                 kine = kinematic[n].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                                kine_prev = kinematic[n - 1].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                                v_int = Convert.ToDouble(kine_prev[0].Replace(".", decsep));
-                                                a_MR_4T1 = Convert.ToDouble(kine_prev[9].Replace(".", decsep)) + (Convert.ToDouble(kine[9].Replace(".", decsep)) - Convert.ToDouble(kine_prev[9].Replace(".", decsep))) / (Convert.ToDouble(kine[1].Replace(".", decsep)) - Convert.ToDouble(kine_prev[1].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(kine_prev[1].Replace(".", decsep)));
-                                                kine = kinematic[n - 13].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                                kine_prev = kinematic[n - 14].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                                a_MR_4T2 = Convert.ToDouble(kine_prev[9].Replace(".", decsep)) + (Convert.ToDouble(kine[9].Replace(".", decsep)) - Convert.ToDouble(kine_prev[9].Replace(".", decsep))) / (Convert.ToDouble(kine[1].Replace(".", decsep)) - Convert.ToDouble(kine_prev[1].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(kine_prev[1].Replace(".", decsep)));
-                                                a_MR_4T = a_MR_4T2 + (a_MR_4T1 - a_MR_4T2) / (v_int - Convert.ToDouble(kine[0])) * (v7 - Convert.ToDouble(kine[0]));
+                                                if ((v5 < Convert.ToDouble(kine[0])) && (_lines.Nemo.Slope < Convert.ToDouble(kine[1].Replace(".", decsep))))
+                                                {
+                                                    //interpolate values
+                                                    kine_prev = kinematic[n - 1].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                    v_int = Convert.ToDouble(kine_prev[0].Replace(".", decsep));
+                                                    a_RB1 = Convert.ToDouble(kine_prev[6].Replace(".", decsep)) + (Convert.ToDouble(kine[6].Replace(".", decsep)) - Convert.ToDouble(kine_prev[6].Replace(".", decsep))) / (Convert.ToDouble(kine[1].Replace(".", decsep)) - Convert.ToDouble(kine_prev[1].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(kine_prev[1].Replace(".", decsep)));
+                                                    kine = kinematic[n - 13].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                    kine_prev = kinematic[n - 14].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                    a_RB2 = Convert.ToDouble(kine_prev[6].Replace(".", decsep)) + (Convert.ToDouble(kine[6].Replace(".", decsep)) - Convert.ToDouble(kine_prev[6].Replace(".", decsep))) / (Convert.ToDouble(kine[1].Replace(".", decsep)) - Convert.ToDouble(kine_prev[1].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(kine_prev[1].Replace(".", decsep)));
+                                                    a_RB = a_RB2 + (a_RB1 - a_RB2) / (v_int - Convert.ToDouble(kine[0])) * (v5 - Convert.ToDouble(kine[0]));
 
-                                                break;
+                                                    break;
+                                                }
                                             }
-                                        }
-                                        catch
-                                        {
-                                        }
-                                    }
-
-                                    //get kinematic parameters for KKR according to vehicle speed and the slope (from abreak.txt)
-                                    for (int n = 1; n < 550; n++)
-                                    {
-                                        try
-                                        {
-                                            kine = kinematic[n].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                            if ((v9 < Convert.ToDouble(kine[0])) && (_lines.Nemo.Slope < Convert.ToDouble(kine[1].Replace(".", decsep))))
+                                            catch
                                             {
-                                                //interpolate values
-                                                kine_prev = kinematic[n - 1].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                                v_int = Convert.ToDouble(kine_prev[0].Replace(".", decsep));
-                                                a_KKR1 = Convert.ToDouble(kine_prev[10].Replace(".", decsep)) + (Convert.ToDouble(kine[10].Replace(".", decsep)) - Convert.ToDouble(kine_prev[10].Replace(".", decsep))) / (Convert.ToDouble(kine[1].Replace(".", decsep)) - Convert.ToDouble(kine_prev[1].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(kine_prev[1].Replace(".", decsep)));
-                                                kine = kinematic[n - 13].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                                kine_prev = kinematic[n - 14].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                                a_KKR2 = Convert.ToDouble(kine_prev[10].Replace(".", decsep)) + (Convert.ToDouble(kine[10].Replace(".", decsep)) - Convert.ToDouble(kine_prev[10].Replace(".", decsep))) / (Convert.ToDouble(kine[1].Replace(".", decsep)) - Convert.ToDouble(kine_prev[1].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(kine_prev[1].Replace(".", decsep)));
-                                                a_KKR = a_KKR2 + (a_KKR1 - a_KKR2) / (v_int - Convert.ToDouble(kine[0])) * (v9 - Convert.ToDouble(kine[0]));
-
-                                                break;
                                             }
                                         }
-                                        catch
-                                        {
-                                        }
-                                    }
 
-                                    //select correct colum in the files abreak_***.txt according to street type
-                                    int styp_col = 13 + str_typ;
-
-                                    //get additional kinematic parameters for each vehicle-type according to vehicle speed and the slope (from abreak_***.txt)
-                                    for (int n = 1; n < 50; n++)
-                                    {
-                                        try
+                                        //get kinematic parameters for SB according to vehicle speed and the slope (from abreak.txt)
+                                        for (int n = 1; n < 550; n++)
                                         {
-                                            kine_PKW = kinematic_PKW[n].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                            if (v1 < Convert.ToDouble(kine_PKW[0]))
+                                            try
                                             {
-                                                //interpolate values
-                                                kine_PKW_prev = kinematic_PKW[n - 1].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                                stop_PKW = Convert.ToDouble(kine_PKW_prev[styp_col].Replace(".", decsep)) + (Convert.ToDouble(kine_PKW[styp_col].Replace(".", decsep)) - Convert.ToDouble(kine_PKW_prev[styp_col].Replace(".", decsep))) / (Convert.ToDouble(kine_PKW[0].Replace(".", decsep)) - Convert.ToDouble(kine_PKW_prev[0].Replace(".", decsep))) * (v1 - Convert.ToDouble(kine_PKW_prev[0].Replace(".", decsep)));
-                                                break;
-                                            }
-                                        }
-                                        catch
-                                        {
-                                        }
-                                    }
+                                                kine = kinematic[n].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                if ((v6 < Convert.ToDouble(kine[0])) && (_lines.Nemo.Slope < Convert.ToDouble(kine[1].Replace(".", decsep))))
+                                                {
+                                                    //interpolate values
+                                                    kine_prev = kinematic[n - 1].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                    v_int = Convert.ToDouble(kine_prev[0].Replace(".", decsep));
+                                                    a_SB1 = Convert.ToDouble(kine_prev[7].Replace(".", decsep)) + (Convert.ToDouble(kine[7].Replace(".", decsep)) - Convert.ToDouble(kine_prev[7].Replace(".", decsep))) / (Convert.ToDouble(kine[1].Replace(".", decsep)) - Convert.ToDouble(kine_prev[1].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(kine_prev[1].Replace(".", decsep)));
+                                                    kine = kinematic[n - 13].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                    kine_prev = kinematic[n - 14].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                    a_SB2 = Convert.ToDouble(kine_prev[7].Replace(".", decsep)) + (Convert.ToDouble(kine[7].Replace(".", decsep)) - Convert.ToDouble(kine_prev[7].Replace(".", decsep))) / (Convert.ToDouble(kine[1].Replace(".", decsep)) - Convert.ToDouble(kine_prev[1].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(kine_prev[1].Replace(".", decsep)));
+                                                    a_SB = a_SB2 + (a_SB1 - a_SB2) / (v_int - Convert.ToDouble(kine[0])) * (v6 - Convert.ToDouble(kine[0]));
 
-                                    for (int n = 1; n < 50; n++)
-                                    {
-                                        try
-                                        {
-                                            kine_LNF = kinematic_LNF[n].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                            if (v1 < Convert.ToDouble(kine_LNF[0]))
+                                                    break;
+                                                }
+                                            }
+                                            catch
                                             {
-                                                //interpolate values
-                                                kine_LNF_prev = kinematic_LNF[n - 1].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                                stop_LNF = Convert.ToDouble(kine_LNF_prev[styp_col].Replace(".", decsep)) + (Convert.ToDouble(kine_LNF[styp_col].Replace(".", decsep)) - Convert.ToDouble(kine_LNF_prev[styp_col].Replace(".", decsep))) / (Convert.ToDouble(kine_LNF[0].Replace(".", decsep)) - Convert.ToDouble(kine_LNF_prev[0].Replace(".", decsep))) * (v1 - Convert.ToDouble(kine_LNF_prev[0].Replace(".", decsep)));
-                                                break;
                                             }
                                         }
-                                        catch
-                                        {
-                                        }
-                                    }
 
-                                    for (int n = 1; n < 50; n++)
-                                    {
-                                        try
+                                        //get kinematic parameters for MR-2T and MR-4T according to vehicle speed and the slope (from abreak.txt)
+                                        for (int n = 1; n < 550; n++)
                                         {
-                                            kine_LKW = kinematic_LKW[n].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                            if (v3 < Convert.ToDouble(kine_LKW[0]))
+                                            try
                                             {
-                                                //interpolate values
-                                                kine_LKW_prev = kinematic_LKW[n - 1].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                                stop_LKW = Convert.ToDouble(kine_LKW_prev[styp_col].Replace(".", decsep)) + (Convert.ToDouble(kine_LKW[styp_col].Replace(".", decsep)) - Convert.ToDouble(kine_LKW_prev[styp_col].Replace(".", decsep))) / (Convert.ToDouble(kine_LKW[0].Replace(".", decsep)) - Convert.ToDouble(kine_LKW_prev[0].Replace(".", decsep))) * (v3 - Convert.ToDouble(kine_LKW_prev[0].Replace(".", decsep)));
-                                                break;
-                                            }
-                                        }
-                                        catch
-                                        {
-                                        }
-                                    }
+                                                kine = kinematic[n].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                if ((v7 < Convert.ToDouble(kine[0])) && (_lines.Nemo.Slope < Convert.ToDouble(kine[1].Replace(".", decsep))))
+                                                {
+                                                    //interpolate values
+                                                    kine_prev = kinematic[n - 1].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                    v_int = Convert.ToDouble(kine_prev[0].Replace(".", decsep));
+                                                    a_MR_2T1 = Convert.ToDouble(kine_prev[8].Replace(".", decsep)) + (Convert.ToDouble(kine[8].Replace(".", decsep)) - Convert.ToDouble(kine_prev[8].Replace(".", decsep))) / (Convert.ToDouble(kine[1].Replace(".", decsep)) - Convert.ToDouble(kine_prev[1].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(kine_prev[1].Replace(".", decsep)));
+                                                    kine = kinematic[n - 13].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                    kine_prev = kinematic[n - 14].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                    a_MR_2T2 = Convert.ToDouble(kine_prev[8].Replace(".", decsep)) + (Convert.ToDouble(kine[8].Replace(".", decsep)) - Convert.ToDouble(kine_prev[8].Replace(".", decsep))) / (Convert.ToDouble(kine[1].Replace(".", decsep)) - Convert.ToDouble(kine_prev[1].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(kine_prev[1].Replace(".", decsep)));
+                                                    a_MR_2T = a_MR_2T2 + (a_MR_2T1 - a_MR_2T2) / (v_int - Convert.ToDouble(kine[0])) * (v7 - Convert.ToDouble(kine[0]));
 
-                                    for (int n = 1; n < 50; n++)
-                                    {
-                                        try
-                                        {
-                                            kine_LSZ = kinematic_LSZ[n].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                            if (v3 < Convert.ToDouble(kine_LSZ[0]))
+
+                                                    kine = kinematic[n].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                    kine_prev = kinematic[n - 1].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                    v_int = Convert.ToDouble(kine_prev[0].Replace(".", decsep));
+                                                    a_MR_4T1 = Convert.ToDouble(kine_prev[9].Replace(".", decsep)) + (Convert.ToDouble(kine[9].Replace(".", decsep)) - Convert.ToDouble(kine_prev[9].Replace(".", decsep))) / (Convert.ToDouble(kine[1].Replace(".", decsep)) - Convert.ToDouble(kine_prev[1].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(kine_prev[1].Replace(".", decsep)));
+                                                    kine = kinematic[n - 13].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                    kine_prev = kinematic[n - 14].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                    a_MR_4T2 = Convert.ToDouble(kine_prev[9].Replace(".", decsep)) + (Convert.ToDouble(kine[9].Replace(".", decsep)) - Convert.ToDouble(kine_prev[9].Replace(".", decsep))) / (Convert.ToDouble(kine[1].Replace(".", decsep)) - Convert.ToDouble(kine_prev[1].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(kine_prev[1].Replace(".", decsep)));
+                                                    a_MR_4T = a_MR_4T2 + (a_MR_4T1 - a_MR_4T2) / (v_int - Convert.ToDouble(kine[0])) * (v7 - Convert.ToDouble(kine[0]));
+
+                                                    break;
+                                                }
+                                            }
+                                            catch
                                             {
-                                                //interpolate values
-                                                kine_LSZ_prev = kinematic_LSZ[n - 1].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                                stop_LSZ = Convert.ToDouble(kine_LSZ_prev[styp_col].Replace(".", decsep)) + (Convert.ToDouble(kine_LSZ[styp_col].Replace(".", decsep)) - Convert.ToDouble(kine_LSZ_prev[styp_col].Replace(".", decsep))) / (Convert.ToDouble(kine_LSZ[0].Replace(".", decsep)) - Convert.ToDouble(kine_LSZ_prev[0].Replace(".", decsep))) * (v3 - Convert.ToDouble(kine_LSZ_prev[0].Replace(".", decsep)));
-                                                break;
                                             }
                                         }
-                                        catch
-                                        {
-                                        }
-                                    }
 
-                                    for (int n = 1; n < 50; n++)
-                                    {
-                                        try
+                                        //get kinematic parameters for KKR according to vehicle speed and the slope (from abreak.txt)
+                                        for (int n = 1; n < 550; n++)
                                         {
-                                            kine_RB = kinematic_RB[n].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                            if (v5 < Convert.ToDouble(kine_RB[0]))
+                                            try
                                             {
-                                                //interpolate values
-                                                kine_RB_prev = kinematic_RB[n - 1].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                                stop_RB = Convert.ToDouble(kine_RB_prev[styp_col].Replace(".", decsep)) + (Convert.ToDouble(kine_RB[styp_col].Replace(".", decsep)) - Convert.ToDouble(kine_RB_prev[styp_col].Replace(".", decsep))) / (Convert.ToDouble(kine_RB[0].Replace(".", decsep)) - Convert.ToDouble(kine_RB_prev[0].Replace(".", decsep))) * (v5 - Convert.ToDouble(kine_RB_prev[0].Replace(".", decsep)));
-                                                break;
-                                            }
-                                        }
-                                        catch
-                                        {
-                                        }
-                                    }
+                                                kine = kinematic[n].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                if ((v9 < Convert.ToDouble(kine[0])) && (_lines.Nemo.Slope < Convert.ToDouble(kine[1].Replace(".", decsep))))
+                                                {
+                                                    //interpolate values
+                                                    kine_prev = kinematic[n - 1].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                    v_int = Convert.ToDouble(kine_prev[0].Replace(".", decsep));
+                                                    a_KKR1 = Convert.ToDouble(kine_prev[10].Replace(".", decsep)) + (Convert.ToDouble(kine[10].Replace(".", decsep)) - Convert.ToDouble(kine_prev[10].Replace(".", decsep))) / (Convert.ToDouble(kine[1].Replace(".", decsep)) - Convert.ToDouble(kine_prev[1].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(kine_prev[1].Replace(".", decsep)));
+                                                    kine = kinematic[n - 13].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                    kine_prev = kinematic[n - 14].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                    a_KKR2 = Convert.ToDouble(kine_prev[10].Replace(".", decsep)) + (Convert.ToDouble(kine[10].Replace(".", decsep)) - Convert.ToDouble(kine_prev[10].Replace(".", decsep))) / (Convert.ToDouble(kine[1].Replace(".", decsep)) - Convert.ToDouble(kine_prev[1].Replace(".", decsep))) * (_lines.Nemo.Slope - Convert.ToDouble(kine_prev[1].Replace(".", decsep)));
+                                                    a_KKR = a_KKR2 + (a_KKR1 - a_KKR2) / (v_int - Convert.ToDouble(kine[0])) * (v9 - Convert.ToDouble(kine[0]));
 
-                                    for (int n = 1; n < 50; n++)
-                                    {
-                                        try
-                                        {
-                                            kine_SB = kinematic_SB[n].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                            if (v6 < Convert.ToDouble(kine_SB[0]))
+                                                    break;
+                                                }
+                                            }
+                                            catch
                                             {
-                                                //interpolate values
-                                                kine_SB_prev = kinematic_SB[n - 1].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                                stop_SB = Convert.ToDouble(kine_SB_prev[styp_col].Replace(".", decsep)) + (Convert.ToDouble(kine_SB[styp_col].Replace(".", decsep)) - Convert.ToDouble(kine_SB_prev[styp_col].Replace(".", decsep))) / (Convert.ToDouble(kine_SB[0].Replace(".", decsep)) - Convert.ToDouble(kine_SB_prev[0].Replace(".", decsep))) * (v6 - Convert.ToDouble(kine_SB_prev[0].Replace(".", decsep)));
-                                                break;
                                             }
                                         }
-                                        catch
-                                        {
-                                        }
-                                    }
 
-                                    for (int n = 1; n < 50; n++)
-                                    {
-                                        try
+                                        //select correct colum in the files abreak_***.txt according to street type
+                                        int styp_col = 13 + str_typ;
+
+                                        //get additional kinematic parameters for each vehicle-type according to vehicle speed and the slope (from abreak_***.txt)
+                                        for (int n = 1; n < 50; n++)
                                         {
-                                            kine_MR_2T = kinematic_MR_2T[n].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                            if (v7 < Convert.ToDouble(kine_MR_2T[0]))
+                                            try
                                             {
-                                                //interpolate values
-                                                kine_MR_2T_prev = kinematic_MR_2T[n - 1].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                                stop_MR_2T = Convert.ToDouble(kine_MR_2T_prev[styp_col].Replace(".", decsep)) + (Convert.ToDouble(kine_MR_2T[styp_col].Replace(".", decsep)) - Convert.ToDouble(kine_MR_2T_prev[styp_col].Replace(".", decsep))) / (Convert.ToDouble(kine_MR_2T[0].Replace(".", decsep)) - Convert.ToDouble(kine_MR_2T_prev[0].Replace(".", decsep))) * (v7 - Convert.ToDouble(kine_MR_2T_prev[0].Replace(".", decsep)));
-                                                break;
+                                                kine_PKW = kinematic_PKW[n].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                if (v1 < Convert.ToDouble(kine_PKW[0]))
+                                                {
+                                                    //interpolate values
+                                                    kine_PKW_prev = kinematic_PKW[n - 1].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                    stop_PKW = Convert.ToDouble(kine_PKW_prev[styp_col].Replace(".", decsep)) + (Convert.ToDouble(kine_PKW[styp_col].Replace(".", decsep)) - Convert.ToDouble(kine_PKW_prev[styp_col].Replace(".", decsep))) / (Convert.ToDouble(kine_PKW[0].Replace(".", decsep)) - Convert.ToDouble(kine_PKW_prev[0].Replace(".", decsep))) * (v1 - Convert.ToDouble(kine_PKW_prev[0].Replace(".", decsep)));
+                                                    break;
+                                                }
                                             }
-                                        }
-                                        catch
-                                        {
-                                        }
-                                    }
-
-                                    for (int n = 1; n < 50; n++)
-                                    {
-                                        try
-                                        {
-                                            kine_MR_4T = kinematic_MR_4T[n].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                            if (v7 < Convert.ToDouble(kine_MR_4T[0]))
+                                            catch
                                             {
-                                                //interpolate values
-                                                kine_MR_4T_prev = kinematic_MR_4T[n - 1].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                                stop_MR_4T = Convert.ToDouble(kine_MR_4T_prev[styp_col].Replace(".", decsep)) + (Convert.ToDouble(kine_MR_4T[styp_col].Replace(".", decsep)) - Convert.ToDouble(kine_MR_4T_prev[styp_col].Replace(".", decsep))) / (Convert.ToDouble(kine_MR_4T[0].Replace(".", decsep)) - Convert.ToDouble(kine_MR_4T_prev[0].Replace(".", decsep))) * (v7 - Convert.ToDouble(kine_MR_4T_prev[0].Replace(".", decsep)));
-                                                break;
                                             }
                                         }
-                                        catch
-                                        {
-                                        }
-                                    }
 
-                                    for (int n = 1; n < 50; n++)
-                                    {
-                                        try
+                                        for (int n = 1; n < 50; n++)
                                         {
-                                            kine_KKR = kinematic_KKR[n].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                            if (v9 < Convert.ToDouble(kine_KKR[0]))
+                                            try
                                             {
-                                                //interpolate values
-                                                kine_KKR_prev = kinematic_KKR[n - 1].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
-                                                stop_KKR = Convert.ToDouble(kine_KKR_prev[styp_col].Replace(".", decsep)) + (Convert.ToDouble(kine_KKR[styp_col].Replace(".", decsep)) - Convert.ToDouble(kine_KKR_prev[styp_col].Replace(".", decsep))) / (Convert.ToDouble(kine_KKR[0].Replace(".", decsep)) - Convert.ToDouble(kine_KKR_prev[0].Replace(".", decsep))) * (v9 - Convert.ToDouble(kine_KKR_prev[0].Replace(".", decsep)));
-                                                break;
+                                                kine_LNF = kinematic_LNF[n].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                if (v1 < Convert.ToDouble(kine_LNF[0]))
+                                                {
+                                                    //interpolate values
+                                                    kine_LNF_prev = kinematic_LNF[n - 1].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                    stop_LNF = Convert.ToDouble(kine_LNF_prev[styp_col].Replace(".", decsep)) + (Convert.ToDouble(kine_LNF[styp_col].Replace(".", decsep)) - Convert.ToDouble(kine_LNF_prev[styp_col].Replace(".", decsep))) / (Convert.ToDouble(kine_LNF[0].Replace(".", decsep)) - Convert.ToDouble(kine_LNF_prev[0].Replace(".", decsep))) * (v1 - Convert.ToDouble(kine_LNF_prev[0].Replace(".", decsep)));
+                                                    break;
+                                                }
+                                            }
+                                            catch
+                                            {
                                             }
                                         }
-                                        catch
-                                        {
-                                        }
-                                    }
 
-                                    //consider source group definitions
-                                    if (seperation == false)
-                                    {
-                                        //write line sources to NEMO input file
-                                        myWriter.WriteLine(velo[0] + "," + _lines.Section + "," + Convert.ToString(length, ic) + "," +
-                                                           Convert.ToString(_lines.Nemo.Slope) + "," + velo[3] + "," + Convert.ToString(_lines.Nemo.AvDailyTraffic) + "," + Convert.ToString(v1, ic) + "," + Convert.ToString(v1, ic) + "," + Convert.ToString(v3, ic) + "," + Convert.ToString(v3, ic) + "," + Convert.ToString(v5, ic) + "," + Convert.ToString(v6, ic) + "," + Convert.ToString(v7, ic) + "," + Convert.ToString(v7, ic) + "," + Convert.ToString(v9, ic) + ",0," +
-                                                           "-1," + Convert.ToString(hdv_share, ic) + "," + "-1,-1,-1,-1,-1,-1,-1,0,0,0,0,0,0,0,0,0," + Convert.ToString(_lines.Poll[0].Pollutant[0]) + "," +
-                                                           "0,0," + Convert.ToString(_lines.Height) + "," + "0,1000," + Convert.ToString(_lines.Height) + "," + Convert.ToString(_lines.Width) + ",0," +
-                                                           Convert.ToString(stop_PKW, ic) + "," + Convert.ToString(a_PKW, ic) + "," + Convert.ToString(stop_LNF, ic) + "," + Convert.ToString(a_LNF, ic) + "," +
-                                                           Convert.ToString(stop_LKW, ic) + "," + Convert.ToString(a_LKW, ic) + "," + Convert.ToString(stop_LSZ, ic) + "," + Convert.ToString(a_LSZ, ic) + "," +
-                                                           Convert.ToString(stop_RB, ic) + "," + Convert.ToString(a_RB, ic) + "," + Convert.ToString(stop_SB, ic) + "," + Convert.ToString(a_SB, ic) + "," +
-                                                           Convert.ToString(stop_MR_2T, ic) + "," + Convert.ToString(a_MR_2T, ic) + "," + Convert.ToString(stop_MR_4T, ic) + "," + Convert.ToString(a_MR_4T, ic) + "," +
-                                                           Convert.ToString(stop_KKR, ic) + "," + Convert.ToString(a_KKR, ic) + "," + Convert.ToString(0, ic) + "," + Convert.ToString(0, ic));
-                                    }
-                                    else
-                                    {
-                                        double hdv = 0;
-                                        double aadt = 0;
-                                        for (int k = 0; k < 2; k++)
+                                        for (int n = 1; n < 50; n++)
                                         {
-                                            //share of HDV for the two source groups PC and HDV
-                                            if (k == 0)
-                                                hdv = 0;
-                                            if (k == 1)
-                                                hdv = 1;
-                                            //anual average daily traffic
-                                            if (k == 0)
-                                                aadt = _lines.Nemo.AvDailyTraffic - _lines.Nemo.AvDailyTraffic * hdv_share;
-                                            if (k == 1)
-                                                aadt = _lines.Nemo.AvDailyTraffic * hdv_share;
+                                            try
+                                            {
+                                                kine_LKW = kinematic_LKW[n].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                if (v3 < Convert.ToDouble(kine_LKW[0]))
+                                                {
+                                                    //interpolate values
+                                                    kine_LKW_prev = kinematic_LKW[n - 1].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                    stop_LKW = Convert.ToDouble(kine_LKW_prev[styp_col].Replace(".", decsep)) + (Convert.ToDouble(kine_LKW[styp_col].Replace(".", decsep)) - Convert.ToDouble(kine_LKW_prev[styp_col].Replace(".", decsep))) / (Convert.ToDouble(kine_LKW[0].Replace(".", decsep)) - Convert.ToDouble(kine_LKW_prev[0].Replace(".", decsep))) * (v3 - Convert.ToDouble(kine_LKW_prev[0].Replace(".", decsep)));
+                                                    break;
+                                                }
+                                            }
+                                            catch
+                                            {
+                                            }
+                                        }
+
+                                        for (int n = 1; n < 50; n++)
+                                        {
+                                            try
+                                            {
+                                                kine_LSZ = kinematic_LSZ[n].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                if (v3 < Convert.ToDouble(kine_LSZ[0]))
+                                                {
+                                                    //interpolate values
+                                                    kine_LSZ_prev = kinematic_LSZ[n - 1].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                    stop_LSZ = Convert.ToDouble(kine_LSZ_prev[styp_col].Replace(".", decsep)) + (Convert.ToDouble(kine_LSZ[styp_col].Replace(".", decsep)) - Convert.ToDouble(kine_LSZ_prev[styp_col].Replace(".", decsep))) / (Convert.ToDouble(kine_LSZ[0].Replace(".", decsep)) - Convert.ToDouble(kine_LSZ_prev[0].Replace(".", decsep))) * (v3 - Convert.ToDouble(kine_LSZ_prev[0].Replace(".", decsep)));
+                                                    break;
+                                                }
+                                            }
+                                            catch
+                                            {
+                                            }
+                                        }
+
+                                        for (int n = 1; n < 50; n++)
+                                        {
+                                            try
+                                            {
+                                                kine_RB = kinematic_RB[n].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                if (v5 < Convert.ToDouble(kine_RB[0]))
+                                                {
+                                                    //interpolate values
+                                                    kine_RB_prev = kinematic_RB[n - 1].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                    stop_RB = Convert.ToDouble(kine_RB_prev[styp_col].Replace(".", decsep)) + (Convert.ToDouble(kine_RB[styp_col].Replace(".", decsep)) - Convert.ToDouble(kine_RB_prev[styp_col].Replace(".", decsep))) / (Convert.ToDouble(kine_RB[0].Replace(".", decsep)) - Convert.ToDouble(kine_RB_prev[0].Replace(".", decsep))) * (v5 - Convert.ToDouble(kine_RB_prev[0].Replace(".", decsep)));
+                                                    break;
+                                                }
+                                            }
+                                            catch
+                                            {
+                                            }
+                                        }
+
+                                        for (int n = 1; n < 50; n++)
+                                        {
+                                            try
+                                            {
+                                                kine_SB = kinematic_SB[n].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                if (v6 < Convert.ToDouble(kine_SB[0]))
+                                                {
+                                                    //interpolate values
+                                                    kine_SB_prev = kinematic_SB[n - 1].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                    stop_SB = Convert.ToDouble(kine_SB_prev[styp_col].Replace(".", decsep)) + (Convert.ToDouble(kine_SB[styp_col].Replace(".", decsep)) - Convert.ToDouble(kine_SB_prev[styp_col].Replace(".", decsep))) / (Convert.ToDouble(kine_SB[0].Replace(".", decsep)) - Convert.ToDouble(kine_SB_prev[0].Replace(".", decsep))) * (v6 - Convert.ToDouble(kine_SB_prev[0].Replace(".", decsep)));
+                                                    break;
+                                                }
+                                            }
+                                            catch
+                                            {
+                                            }
+                                        }
+
+                                        for (int n = 1; n < 50; n++)
+                                        {
+                                            try
+                                            {
+                                                kine_MR_2T = kinematic_MR_2T[n].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                if (v7 < Convert.ToDouble(kine_MR_2T[0]))
+                                                {
+                                                    //interpolate values
+                                                    kine_MR_2T_prev = kinematic_MR_2T[n - 1].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                    stop_MR_2T = Convert.ToDouble(kine_MR_2T_prev[styp_col].Replace(".", decsep)) + (Convert.ToDouble(kine_MR_2T[styp_col].Replace(".", decsep)) - Convert.ToDouble(kine_MR_2T_prev[styp_col].Replace(".", decsep))) / (Convert.ToDouble(kine_MR_2T[0].Replace(".", decsep)) - Convert.ToDouble(kine_MR_2T_prev[0].Replace(".", decsep))) * (v7 - Convert.ToDouble(kine_MR_2T_prev[0].Replace(".", decsep)));
+                                                    break;
+                                                }
+                                            }
+                                            catch
+                                            {
+                                            }
+                                        }
+
+                                        for (int n = 1; n < 50; n++)
+                                        {
+                                            try
+                                            {
+                                                kine_MR_4T = kinematic_MR_4T[n].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                if (v7 < Convert.ToDouble(kine_MR_4T[0]))
+                                                {
+                                                    //interpolate values
+                                                    kine_MR_4T_prev = kinematic_MR_4T[n - 1].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                    stop_MR_4T = Convert.ToDouble(kine_MR_4T_prev[styp_col].Replace(".", decsep)) + (Convert.ToDouble(kine_MR_4T[styp_col].Replace(".", decsep)) - Convert.ToDouble(kine_MR_4T_prev[styp_col].Replace(".", decsep))) / (Convert.ToDouble(kine_MR_4T[0].Replace(".", decsep)) - Convert.ToDouble(kine_MR_4T_prev[0].Replace(".", decsep))) * (v7 - Convert.ToDouble(kine_MR_4T_prev[0].Replace(".", decsep)));
+                                                    break;
+                                                }
+                                            }
+                                            catch
+                                            {
+                                            }
+                                        }
+
+                                        for (int n = 1; n < 50; n++)
+                                        {
+                                            try
+                                            {
+                                                kine_KKR = kinematic_KKR[n].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                if (v9 < Convert.ToDouble(kine_KKR[0]))
+                                                {
+                                                    //interpolate values
+                                                    kine_KKR_prev = kinematic_KKR[n - 1].Split(new char[] { ('\t') }, StringSplitOptions.RemoveEmptyEntries);
+                                                    stop_KKR = Convert.ToDouble(kine_KKR_prev[styp_col].Replace(".", decsep)) + (Convert.ToDouble(kine_KKR[styp_col].Replace(".", decsep)) - Convert.ToDouble(kine_KKR_prev[styp_col].Replace(".", decsep))) / (Convert.ToDouble(kine_KKR[0].Replace(".", decsep)) - Convert.ToDouble(kine_KKR_prev[0].Replace(".", decsep))) * (v9 - Convert.ToDouble(kine_KKR_prev[0].Replace(".", decsep)));
+                                                    break;
+                                                }
+                                            }
+                                            catch
+                                            {
+                                            }
+                                        }
+
+                                        //consider source group definitions
+                                        if (seperation == false)
+                                        {
                                             //write line sources to NEMO input file
                                             myWriter.WriteLine(velo[0] + "," + _lines.Section + "," + Convert.ToString(length, ic) + "," +
-                                                               Convert.ToString(_lines.Nemo.Slope) + "," + velo[3] + "," + Convert.ToString(aadt, ic) + "," + Convert.ToString(v1, ic) + "," + Convert.ToString(v1, ic) + "," + Convert.ToString(v3, ic) + "," + Convert.ToString(v3, ic) + "," + Convert.ToString(v5, ic) + "," + Convert.ToString(v6, ic) + "," + Convert.ToString(v7, ic) + "," + Convert.ToString(v7, ic) + "," + Convert.ToString(v9, ic) + ",0," +
-                                                               "-1," + Convert.ToString(hdv, ic) + "," + "-1,-1,-1,-1,-1,-1,-1,0,0,0,0,0,0,0,0,0," + Convert.ToString(sgroups[k]) + "," +
-                                                               "0,0," + Convert.ToString(_lines.Height) + "," + "1000,0," + Convert.ToString(_lines.Height) + "," + Convert.ToString(_lines.Width) + ",0," +
+                                                               Convert.ToString(_lines.Nemo.Slope) + "," + velo[3] + "," + Convert.ToString(_lines.Nemo.AvDailyTraffic) + "," + Convert.ToString(v1, ic) + "," + Convert.ToString(v1, ic) + "," + Convert.ToString(v3, ic) + "," + Convert.ToString(v3, ic) + "," + Convert.ToString(v5, ic) + "," + Convert.ToString(v6, ic) + "," + Convert.ToString(v7, ic) + "," + Convert.ToString(v7, ic) + "," + Convert.ToString(v9, ic) + ",0," +
+                                                               "-1," + Convert.ToString(hdv_share, ic) + "," + "-1,-1,-1,-1,-1,-1,-1,0,0,0,0,0,0,0,0,0,0," + Convert.ToString(_lines.Poll[0].Pollutant[0]) + "," +
+                                                               "0,0," + Convert.ToString(_lines.Height) + "," + "0,1000," + Convert.ToString(_lines.Height) + "," + Convert.ToString(_lines.Width) + ",0," +
                                                                Convert.ToString(stop_PKW, ic) + "," + Convert.ToString(a_PKW, ic) + "," + Convert.ToString(stop_LNF, ic) + "," + Convert.ToString(a_LNF, ic) + "," +
                                                                Convert.ToString(stop_LKW, ic) + "," + Convert.ToString(a_LKW, ic) + "," + Convert.ToString(stop_LSZ, ic) + "," + Convert.ToString(a_LSZ, ic) + "," +
                                                                Convert.ToString(stop_RB, ic) + "," + Convert.ToString(a_RB, ic) + "," + Convert.ToString(stop_SB, ic) + "," + Convert.ToString(a_SB, ic) + "," +
                                                                Convert.ToString(stop_MR_2T, ic) + "," + Convert.ToString(a_MR_2T, ic) + "," + Convert.ToString(stop_MR_4T, ic) + "," + Convert.ToString(a_MR_4T, ic) + "," +
                                                                Convert.ToString(stop_KKR, ic) + "," + Convert.ToString(a_KKR, ic) + "," + Convert.ToString(0, ic) + "," + Convert.ToString(0, ic));
                                         }
+                                        else
+                                        {
+                                            double hdv = 0;
+                                            double aadt = 0;
+                                            for (int k = 0; k < 2; k++)
+                                            {
+                                                //share of HDV for the two source groups PC and HDV
+                                                if (k == 0)
+                                                    hdv = 0;
+                                                if (k == 1)
+                                                    hdv = 1;
+                                                //anual average daily traffic
+                                                if (k == 0)
+                                                    aadt = _lines.Nemo.AvDailyTraffic - _lines.Nemo.AvDailyTraffic * hdv_share;
+                                                if (k == 1)
+                                                    aadt = _lines.Nemo.AvDailyTraffic * hdv_share;
+                                                //write line sources to NEMO input file
+                                                myWriter.WriteLine(velo[0] + "," + _lines.Section + "," + Convert.ToString(length, ic) + "," +
+                                                                   Convert.ToString(_lines.Nemo.Slope) + "," + velo[3] + "," + Convert.ToString(aadt, ic) + "," + Convert.ToString(v1, ic) + "," + Convert.ToString(v1, ic) + "," + Convert.ToString(v3, ic) + "," + Convert.ToString(v3, ic) + "," + Convert.ToString(v5, ic) + "," + Convert.ToString(v6, ic) + "," + Convert.ToString(v7, ic) + "," + Convert.ToString(v7, ic) + "," + Convert.ToString(v9, ic) + ",0," +
+                                                                   "-1," + Convert.ToString(hdv, ic) + "," + "-1,-1,-1,-1,-1,-1,-1,0,0,0,0,0,0,0,0,0,0," + Convert.ToString(sgroups[k]) + "," +
+                                                                   "0,0," + Convert.ToString(_lines.Height) + "," + "1000,0," + Convert.ToString(_lines.Height) + "," + Convert.ToString(_lines.Width) + ",0," +
+                                                                   Convert.ToString(stop_PKW, ic) + "," + Convert.ToString(a_PKW, ic) + "," + Convert.ToString(stop_LNF, ic) + "," + Convert.ToString(a_LNF, ic) + "," +
+                                                                   Convert.ToString(stop_LKW, ic) + "," + Convert.ToString(a_LKW, ic) + "," + Convert.ToString(stop_LSZ, ic) + "," + Convert.ToString(a_LSZ, ic) + "," +
+                                                                   Convert.ToString(stop_RB, ic) + "," + Convert.ToString(a_RB, ic) + "," + Convert.ToString(stop_SB, ic) + "," + Convert.ToString(a_SB, ic) + "," +
+                                                                   Convert.ToString(stop_MR_2T, ic) + "," + Convert.ToString(a_MR_2T, ic) + "," + Convert.ToString(stop_MR_4T, ic) + "," + Convert.ToString(a_MR_4T, ic) + "," +
+                                                                   Convert.ToString(stop_KKR, ic) + "," + Convert.ToString(a_KKR, ic) + "," + Convert.ToString(0, ic) + "," + Convert.ToString(0, ic));
+                                            }
+                                        }
                                     }
+                                    linenumber += 1;
                                 }
-                                linenumber += 1;
+                                //myWriter.WriteLine("e");
                             }
-                            //myWriter.WriteLine("e");
                         }
                         catch
                         {
                             MessageBox.Show("Error when writing file " + newPath + " in line " + Convert.ToString(linenumber + 1), "GRAL GUI", MessageBoxButtons.OK, MessageBoxIcon.Error);
                         }
-                        myWriter.Close();
 
                         message.listBox1.Items.Add("Starting NEMO...");
                         message.listBox1.Items.Add("Results can be viewed at the end");
@@ -866,12 +677,12 @@ namespace Gral
                         nemo.Exited += new System.EventHandler(NemoExited);
                         //generate batch file
                         string batch = Path.Combine(Main.ProjectName, @"Emissions", "NEMO.bat");
-                        mywriter = new StreamWriter(batch);
-                        mywriter.WriteLine(dialog.FileName + " " + filePaths[0] + " " + newdir + Path.DirectorySeparatorChar);
-                        mywriter.Close();
+                        using (mywriter = new StreamWriter(batch))
+                        {
+                            mywriter.WriteLine(dialog.FileName + " " + filePaths[0] + " " + newdir + Path.DirectorySeparatorChar);
+                        }
                         nemo.StartInfo.FileName = batch;
-                        nemo.StartInfo.WindowStyle = ProcessWindowStyle.Normal;
-
+                        nemo.StartInfo.WindowStyle = ProcessWindowStyle.Hidden;
                         nemo.Start();
 
                         ItemData.Clear();
@@ -882,6 +693,31 @@ namespace Gral
                     catch
                     { }
                 }
+            }
+
+            private string[] ReadFromManifestRessource(Stream mfrsc, int lenght)
+            {
+                string[] str = new string[lenght];
+                try
+                {
+                    using (StreamReader myReader = new StreamReader(mfrsc))
+                    {
+                        str[0] = myReader.ReadLine();
+                        for (int k = 1; k < lenght; k++)
+                        {
+                            try
+                            {
+                                str[k] = myReader.ReadLine();
+                            }
+                            catch
+                            {
+                                break;
+                            }
+                        }
+                    }
+                }
+                catch { }
+                return str;
             }
 
             //Transfer NEMO results to the file Lsources.txt
@@ -906,7 +742,6 @@ namespace Gral
                 try
                 {
                     using (StreamReader myreader = new StreamReader(newpath))
-
                     {
                         //five header lines
                         line = myreader.ReadLine();
