@@ -47,7 +47,7 @@ namespace Gral
                     Title = "Select NEMO executable"
                 };
                 string inputfile;
-                string newPath;
+                string nemoCsvPath;
                 sgroups[0] = sg1;
                 sgroups[1] = sg2;
                 sgroups[2] = sg3;
@@ -92,9 +92,9 @@ namespace Gral
 
                         //write location of NEMO input file into the NEMO control file (usually "Strassennetz.txt")
                         File.Delete(inputfile);
-                        newPath = Path.Combine(Main.ProjectName, @"Emissions", "NEMO.csv");
+                        nemoCsvPath = Path.Combine(Main.ProjectName, @"Emissions", "NEMO.csv");
                         StreamWriter mywriter = new StreamWriter(inputfile);
-                        mywriter.WriteLine(newPath, Encoding.Default);
+                        mywriter.WriteLine(nemoCsvPath, Encoding.Default);
                         //mywriter.WriteLine("e");
                         mywriter.Close();
 
@@ -108,11 +108,11 @@ namespace Gral
                         message.Show();
 
                         //remove existing file
-                        File.Delete(newPath);
+                        File.Delete(nemoCsvPath);
                         int linenumber = 1;
                         try
                         {
-                            using (StreamWriter myWriter = File.CreateText(newPath))
+                            using (StreamWriter myWriter = File.CreateText(nemoCsvPath))
                             {
                                 myWriter.WriteLine("c Strassennetzdaten Modell NEMO");
                                 myWriter.WriteLine("c Version 5.0.0");
@@ -660,30 +660,32 @@ namespace Gral
                         }
                         catch
                         {
-                            MessageBox.Show("Error when writing file " + newPath + " in line " + Convert.ToString(linenumber + 1), "GRAL GUI", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                            MessageBox.Show("Error when writing file " + nemoCsvPath + " in line " + Convert.ToString(linenumber + 1), "GRAL GUI", MessageBoxButtons.OK, MessageBoxIcon.Error);
                         }
 
-                        message.listBox1.Items.Add("Starting NEMO...");
-                        message.listBox1.Items.Add("Results can be viewed at the end");
-                        message.listBox1.Items.Add("of the computations in the editor mode (DOMAIN)");
-                        message.Refresh();
+                        if (MessageBox.Show("File " + GralStaticFunctions.St_F.ReduceFileNameLenght(nemoCsvPath, 25) + " created. Start NEMO?", "GRAL GUI", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+                        {
+                            message.listBox1.Items.Add("Starting NEMO...");
+                            message.listBox1.Items.Add("Results can be viewed at the end");
+                            message.listBox1.Items.Add("of the computations in the editor mode (DOMAIN)");
+                            message.Refresh();
 
-                        //start fortran routine NEMOxxx.exe to compute road emissions
-                        Process nemo = new Process
-                        {
-                            EnableRaisingEvents = true
-                        };
-                        nemo.Exited += new System.EventHandler(NemoExited);
-                        //generate batch file
-                        string batch = Path.Combine(Main.ProjectName, @"Emissions", "NEMO.bat");
-                        using (mywriter = new StreamWriter(batch))
-                        {
-                            mywriter.WriteLine(dialog.FileName + " " + filePaths[0] + " " + newdir + Path.DirectorySeparatorChar);
+                            //start fortran routine NEMOxxx.exe to compute road emissions
+                            Process nemo = new Process
+                            {
+                                EnableRaisingEvents = true
+                            };
+                            nemo.Exited += new System.EventHandler(NemoExited);
+                            //generate batch file
+                            string batch = Path.Combine(Main.ProjectName, @"Emissions", "NEMO.bat");
+                            using (mywriter = new StreamWriter(batch))
+                            {
+                                mywriter.WriteLine(dialog.FileName + " " + filePaths[0] + " " + newdir + Path.DirectorySeparatorChar);
+                            }
+                            nemo.StartInfo.FileName = batch;
+                            nemo.StartInfo.WindowStyle = ProcessWindowStyle.Hidden;
+                            nemo.Start();
                         }
-                        nemo.StartInfo.FileName = batch;
-                        nemo.StartInfo.WindowStyle = ProcessWindowStyle.Hidden;
-                        nemo.Start();
-
                         ItemData.Clear();
                         ItemData.TrimExcess();
 
