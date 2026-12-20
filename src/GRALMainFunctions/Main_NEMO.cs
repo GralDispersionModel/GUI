@@ -18,7 +18,6 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Reflection;
-using System.Reflection.Metadata;
 using System.Text;
 using System.Windows.Forms;
 
@@ -909,9 +908,12 @@ namespace Gral
                 LineSourceDataIO _savels = new LineSourceDataIO();
                 _savels.SaveLineSources(ItemData, Main.ProjectName);
                 _savels = null;
-
-                File.Copy(newpath, Path.Combine(Main.ProjectName, @"Emissions", "NEMO.nem"), true);
-                Directory.Delete(Path.Combine(Main.ProjectName, @"Ergebnisse"), true);
+                try
+                {
+                    File.Copy(newpath, Path.Combine(Main.ProjectName, @"Emissions", "NEMO.nem"), true);
+                    Directory.Delete(Path.Combine(Main.ProjectName, @"Ergebnisse"), true);
+                }
+                catch(Exception ex) {MessageBox.Show(ex.Message); }
                 MessageBox.Show("NEMO computations finished", "GRAL GUI", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
                 ItemData.Clear();
