@@ -691,8 +691,10 @@ namespace Gral
 
                         message.Close();
                     }
-                    catch
-                    { }
+                    catch (Exception ex)
+                    {
+                        MessageBox.Show(ex.ToString(), "GRAL GUI", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    }
                 }
             }
 
@@ -903,8 +905,10 @@ namespace Gral
                         }
                     }
                 }
-                catch
-                { }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(ex.ToString(), "GRAL GUI", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
 
                 // Save modified Line Source Data
                 LineSourceDataIO _savels = new LineSourceDataIO();
